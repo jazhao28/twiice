@@ -1,7 +1,7 @@
 import os
 from flask import Flask
 from .routes.image_routes import image_bp
-
+from .routes.health_check import health_bp
 
 def create_app() -> Flask:
 
@@ -18,5 +18,6 @@ def create_app() -> Flask:
 
     # Blueprints
     app.register_blueprint(image_bp)
+    app.register_blueprint(health_bp)
 
     return app
