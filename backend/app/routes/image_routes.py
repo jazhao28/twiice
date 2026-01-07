@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 from ..utils.helpers import allowed_file
 from ..services.storage_service import save_upload, list_uploaded
 from ..services.similarity_service import compute_similarity
+from backend.storage.aws_s3 import upload_image, list_user_images, get_presigned_url
 
 # Create blueprint for image routes to main app
 image_bp = Blueprint("images", __name__)
@@ -28,11 +29,15 @@ def upload():
 
     # Save file
     try:
-        file_path = save_upload(file)
+        s3_key = upload_image(file) # Change this later to upload_image(file,user_id)
+
+        if not s3_key:
+            return jsonify({"error": "S3 upload failed. Check server logs."}), 500
+
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
-    return jsonify({"message": "File uploaded successfully", "file_path": file_path}), 201
+    return jsonify({"message": "File uploaded successfully", "s3_key": s3_key }), 201
 
 # Create compare route
 @image_bp.route("/compare", methods=["POST"])
@@ -69,3 +74,26 @@ def files():
     """
     files = list_uploaded()
     return jsonify({"files": files})
+
+# Get filenames from AWS and return them as JSON
+@image_bp.route("/list-files", methods=["GET"])
+def list_files():
+    """
+    GET /list-files?user_id=1
+    Returns JSON list of filenames from AWS S3
+    """
+    user_id = request.args.get("user_id", "test_id")
+    
+    if not user_id:
+        return jsonify({"error": "user_id is required"}), 400
+    
+    try:
+        files = list_user_images(user_id) 
+        
+        return jsonify({
+            "user_id": user_id,
+            "images": files # formatted [{s3_key: ..., filename: ... , url: ...}, ...]
+        }), 200
+        
+    except Exception as e:
+        return jsonify({"error": f"Failed to list files: {str(e)}"}), 500
