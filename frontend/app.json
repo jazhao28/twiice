@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "ClosetLens",
+    "slug": "closetlens",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#020617"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.closetlens.app",
+      "newArchEnabled": false
+    },
+    "android": {
+      "package": "com.closetlens.app",
+      "newArchEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app needs access to your photos to let you upload clothing images."
+        }
+      ]
+    ],
+    "experiments": {
+      "tsconfigPaths": true
+    }
+  }
+}
+

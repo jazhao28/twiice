@@ -1,0 +1,17 @@
+# Assets Directory
+
+This directory should contain:
+- icon.png (1024x1024px) - App icon
+- splash.png (2048x2048px) - Splash screen
+- adaptive-icon.png (1024x1024px) - Android adaptive icon
+- favicon.png (48x48px) - Web favicon
+
+For now, you can use placeholder images or generate them using design tools.
+
+To generate basic icons, you can use online tools like:
+- https://appicon.co/
+- https://romannurik.github.io/AndroidAssetStudio/
+- https://www.figma.com/ (for custom designs)
+
+Or create simple colored squares with the app name as text placeholders.
+
