@@ -1,2 +1,5 @@
 boto3
 python-dotenv
+flask
+flask-cors
+pillow

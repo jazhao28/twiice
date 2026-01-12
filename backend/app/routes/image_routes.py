@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 from ..utils.helpers import allowed_file
 from ..services.storage_service import save_upload, list_uploaded
 from ..services.similarity_service import compute_similarity
-from backend.storage.aws_s3 import upload_image, list_user_images, get_presigned_url
+from storage.aws_s3 import upload_image, list_user_images, get_presigned_url
 
 # Create blueprint for image routes to main app
 image_bp = Blueprint("images", __name__)

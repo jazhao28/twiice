@@ -12,6 +12,7 @@ venv/
 env/
 ENV/
 .venv
+backend/venv/
 *.egg-info/
 dist/
 build/

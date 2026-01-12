@@ -12,8 +12,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View className="flex-1 bg-white">
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <View style={{ flex: 1, backgroundColor: '#112e19' }}>
+        <StatusBar barStyle="light-content" backgroundColor="#112e19" />
         {screen === 'upload' ? (
           <Home onGoToCloset={() => setScreen('closet')} />
         ) : (

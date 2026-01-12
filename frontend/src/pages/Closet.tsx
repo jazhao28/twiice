@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { uploadImage } from '../services/api';
 
 export default function Closet() {
   const [items, setItems] = useState<string[]>([]);
-  const [showUpload, setShowUpload] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const addItem = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -23,8 +24,21 @@ export default function Closet() {
     });
 
     if (!result.canceled && result.assets && result.assets[0]) {
-      setItems([...items, result.assets[0].uri]);
-      setShowUpload(false);
+      const imageUri = result.assets[0].uri;
+      
+      // Upload to backend
+      setUploading(true);
+      try {
+        const response = await uploadImage(imageUri);
+        console.log('Closet item uploaded:', response);
+        // Add to local state after successful upload
+        setItems([...items, imageUri]);
+        Alert.alert('Success', 'Item added to your closet!');
+      } catch (error) {
+        Alert.alert('Upload Failed', error instanceof Error ? error.message : 'Please try again');
+      } finally {
+        setUploading(false);
+      }
     }
   };
 
@@ -85,7 +99,7 @@ export default function Closet() {
               width: 80,
               height: 80,
               borderRadius: 40,
-              backgroundColor: '#58cc02',
+              backgroundColor: uploading ? '#9ca3af' : '#58cc02',
               alignItems: 'center',
               justifyContent: 'center',
               shadowColor: '#000',
@@ -96,8 +110,13 @@ export default function Closet() {
             }}
             onPress={addItem}
             activeOpacity={0.9}
+            disabled={uploading}
           >
-            <Text style={{ fontSize: 40, color: '#fff', fontWeight: '300' }}>+</Text>
+            {uploading ? (
+              <ActivityIndicator size="large" color="#fff" />
+            ) : (
+              <Text style={{ fontSize: 40, color: '#fff', fontWeight: '300' }}>+</Text>
+            )}
           </TouchableOpacity>
         </View>
         </View>
