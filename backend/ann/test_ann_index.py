@@ -22,7 +22,6 @@ def test_basic_add_and_query():
         )
         
         # Create 3 "clothing embeddings" - just random vectors for testing
-        # In reality, these would come from your teammate's embedding model
         red_shirt = np.array([1.0, 0.0, 0.0, 0.5, 0.2, 0.1, 0.3, 0.4])
         blue_pants = np.array([0.0, 1.0, 0.0, 0.1, 0.8, 0.2, 0.1, 0.5])
         red_jacket = np.array([0.9, 0.1, 0.0, 0.6, 0.3, 0.1, 0.2, 0.3])  # Similar to red_shirt!
