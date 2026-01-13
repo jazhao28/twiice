@@ -1,2 +1,6 @@
 boto3
 python-dotenv
+numpy
+Pillow
+torch
+torchvision
