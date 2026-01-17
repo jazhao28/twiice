@@ -25,7 +25,7 @@ export default function UploadForm() {
 
     // Launch image picker
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 1,
@@ -37,7 +37,7 @@ export default function UploadForm() {
   };
 
   return (
-    <View className="w-full items-center">
+    <View style={{ width: '100%', alignItems: 'center' }}>
       {selectedImage ? (
         <View 
           style={{ 
@@ -56,7 +56,7 @@ export default function UploadForm() {
         >
           <Image
             source={{ uri: selectedImage }}
-            className="w-full h-full"
+            style={{ width: '100%', height: '100%' }}
             resizeMode="cover"
           />
         </View>

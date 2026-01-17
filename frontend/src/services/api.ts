@@ -1,4 +1,6 @@
-const API_BASE_URL = 'http://11.22.54.39:8765';
+// Use your machine's local IP address (not localhost) for mobile testing
+// Find it by running: ipconfig getifaddr en0 (Mac) or ipconfig (Windows)
+const API_BASE_URL = 'http://11.28.81.161:8765';
 
 export interface UploadResponse {
   message: string;
@@ -9,7 +11,15 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface CompareResponse {
+  similarity: number;
+  message: string;
+}
+
 export const uploadImage = async (uri: string): Promise<UploadResponse> => {
+  console.log('📤 Uploading image to:', `${API_BASE_URL}/upload`);
+  console.log('📷 Image URI:', uri);
+  
   const formData = new FormData();
   
   // Extract filename from URI
@@ -24,20 +34,27 @@ export const uploadImage = async (uri: string): Promise<UploadResponse> => {
   
   formData.append('file', file);
 
-  const response = await fetch(`${API_BASE_URL}/upload`, {
-    method: 'POST',
-    body: formData,
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  try {
+    const response = await fetch(`${API_BASE_URL}/upload`, {
+      method: 'POST',
+      body: formData,
+      // Don't set Content-Type - let fetch set it automatically with boundary
+    });
 
-  if (!response.ok) {
-    const error: ErrorResponse = await response.json();
-    throw new Error(error.error || 'Upload failed');
+    console.log('📨 Response status:', response.status);
+
+    if (!response.ok) {
+      const error: ErrorResponse = await response.json();
+      throw new Error(error.error || 'Upload failed');
+    }
+
+    const result = await response.json();
+    console.log('✅ Upload successful:', result);
+    return result;
+  } catch (error) {
+    console.error('❌ Upload error:', error);
+    throw error;
   }
-
-  return response.json();
 };
 
 export const listUserImages = async (userId: string = 'test_id') => {
@@ -51,20 +68,16 @@ export const listUserImages = async (userId: string = 'test_id') => {
   return response.json();
 };
 
-export interface CompareResponse {
-  file1: string;
-  file2: string;
-  similarity: number;
-  message: string;
-}
-
-export const compareImages = async (file1: string, file2: string): Promise<CompareResponse> => {
+export const compareImages = async (s3Key1: string, s3Key2: string): Promise<CompareResponse> => {
   const response = await fetch(`${API_BASE_URL}/compare`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ file1, file2 }),
+    body: JSON.stringify({
+      s3_key_1: s3Key1,
+      s3_key_2: s3Key2,
+    }),
   });
 
   if (!response.ok) {

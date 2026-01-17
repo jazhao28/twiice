@@ -24,9 +24,7 @@
   },
   "include": [
     "**/*.ts",
-    "**/*.tsx",
-    "nativewind-env.d.ts",
-    "react-native.d.ts"
+    "**/*.tsx"
   ],
   "exclude": [
     "node_modules"
