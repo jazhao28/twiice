@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadImage } from '../services/api';
@@ -43,42 +43,34 @@ export default function Closet() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#112e19' }}>
+    <View style={styles.container}>
       <SafeAreaView edges={['top']}>
-        <View style={{ minHeight: '100%' }}>
-        <View style={{ paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16 }}>
-          <Text style={{ fontSize: 32, fontWeight: '700', color: '#fff', marginBottom: 8 }}>
+        <View style={styles.innerContainer}>
+        <View style={styles.header}>
+          <Text style={styles.title}>
             My Closet
           </Text>
-          <Text style={{ fontSize: 16, color: '#9ca3af', marginBottom: 20 }}>
+          <Text style={styles.subtitle}>
             {items.length} {items.length === 1 ? 'item' : 'items'}
           </Text>
         </View>
 
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 100 }}>
+        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
           {items.length === 0 ? (
-            <View style={{
-              paddingVertical: 64,
-              alignItems: 'center',
-            }}>
-              <Text style={{ fontSize: 18, fontWeight: '700', color: '#fff', marginBottom: 4 }}>
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>
                 Start Building Your Closet
               </Text>
-              <Text style={{ fontSize: 14, color: '#9ca3af', textAlign: 'center', paddingHorizontal: 32 }}>
+              <Text style={styles.emptySubtitle}>
                 Add items you own to compare when shopping
               </Text>
             </View>
           ) : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 }}>
+            <View style={styles.grid}>
               {items.map((uri, index) => (
-                <View key={index} style={{ width: '50%', padding: 6 }}>
-                  <View style={{
-                    aspectRatio: 1,
-                    borderRadius: 16,
-                    overflow: 'hidden',
-                    backgroundColor: '#1a4024',
-                  }}>
-                    <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                <View key={index} style={styles.gridItem}>
+                  <View style={styles.itemCard}>
+                    <Image source={{ uri }} style={styles.itemImage} resizeMode="cover" />
                   </View>
                 </View>
               ))}
@@ -87,27 +79,9 @@ export default function Closet() {
         </ScrollView>
 
         {/* Floating Action Button */}
-        <View style={{
-          position: 'absolute',
-          bottom: 100,
-          left: 0,
-          right: 0,
-          alignItems: 'center',
-        }}>
+        <View style={styles.fabContainer}>
           <TouchableOpacity
-            style={{
-              width: 80,
-              height: 80,
-              borderRadius: 40,
-              backgroundColor: uploading ? '#9ca3af' : '#58cc02',
-              alignItems: 'center',
-              justifyContent: 'center',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.3,
-              shadowRadius: 8,
-              elevation: 8,
-            }}
+            style={[styles.fab, uploading && styles.fabDisabled]}
             onPress={addItem}
             activeOpacity={0.9}
             disabled={uploading}
@@ -115,7 +89,7 @@ export default function Closet() {
             {uploading ? (
               <ActivityIndicator size="large" color="#fff" />
             ) : (
-              <Text style={{ fontSize: 40, color: '#fff', fontWeight: '300' }}>+</Text>
+              <Text style={styles.fabIcon}>+</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -124,4 +98,100 @@ export default function Closet() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#112e19',
+  },
+  innerContainer: {
+    minHeight: '100%',
+  },
+  header: {
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 16,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: '#fff',
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: '#9ca3af',
+    marginBottom: 20,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingBottom: 100,
+  },
+  emptyState: {
+    paddingVertical: 64,
+    alignItems: 'center',
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#fff',
+    marginBottom: 4,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    color: '#9ca3af',
+    textAlign: 'center',
+    paddingHorizontal: 32,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -6,
+  },
+  gridItem: {
+    width: '50%',
+    padding: 6,
+  },
+  itemCard: {
+    aspectRatio: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#1a4024',
+  },
+  itemImage: {
+    width: '100%',
+    height: '100%',
+  },
+  fabContainer: {
+    position: 'absolute',
+    bottom: 100,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  fab: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#58cc02',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  fabDisabled: {
+    backgroundColor: '#9ca3af',
+  },
+  fabIcon: {
+    fontSize: 40,
+    color: '#fff',
+    fontWeight: '300',
+  },
+});
 

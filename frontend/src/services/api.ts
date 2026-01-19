@@ -1,6 +1,6 @@
 // Use your machine's local IP address (not localhost) for mobile testing
 // Find it by running: ipconfig getifaddr en0 (Mac) or ipconfig (Windows)
-const API_BASE_URL = 'http://11.28.81.161:8765';
+const API_BASE_URL = 'http://11.28.81.60:8765';
 
 export interface UploadResponse {
   message: string;

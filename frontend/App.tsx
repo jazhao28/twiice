@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StatusBar } from 'react-native';
+import { View, StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Home from './src/pages/Home';
 import Closet from './src/pages/Closet';
@@ -12,7 +12,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View style={{ flex: 1, backgroundColor: '#112e19' }}>
+      <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#112e19" />
         {screen === 'upload' ? (
           <Home onGoToCloset={() => setScreen('closet')} />
@@ -24,4 +24,11 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#112e19',
+  },
+});
 

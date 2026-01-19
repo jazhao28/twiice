@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import Button from '../components/Button';
 import { uploadImage, listUserImages, compareImages } from '../services/api';
-import { colors, spacing, commonStyles } from '../theme';
 
 interface HomeProps {
   onGoToCloset: () => void;
@@ -180,13 +179,13 @@ export default function Home({ onGoToCloset }: HomeProps) {
   // Show uploading state
   if (flowState === 'uploading' && selectedImage) {
     return (
-      <View style={commonStyles.container}>
+      <View style={styles.container}>
         <SafeAreaView edges={['top']}>
           <View style={styles.uploadingContainer}>
             <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImage }} style={commonStyles.image} resizeMode="cover" />
+              <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
             </View>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color="#58cc02" />
             <Text style={styles.uploadingText}>Uploading...</Text>
             <Text style={styles.uploadingSubtext}>Saving to your closet</Text>
           </View>
@@ -198,13 +197,13 @@ export default function Home({ onGoToCloset }: HomeProps) {
   // Show comparing state
   if (flowState === 'comparing' && selectedImage) {
     return (
-      <View style={commonStyles.container}>
+      <View style={styles.container}>
         <SafeAreaView edges={['top']}>
           <View style={styles.uploadingContainer}>
             <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImage }} style={commonStyles.image} resizeMode="cover" />
+              <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
             </View>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color="#58cc02" />
             <Text style={styles.uploadingText}>Comparing...</Text>
             <Text style={styles.uploadingSubtext}>
               Checking against {comparingProgress.total} items
@@ -231,16 +230,16 @@ export default function Home({ onGoToCloset }: HomeProps) {
   // Show error state
   if (flowState === 'error' && selectedImage) {
     return (
-      <View style={commonStyles.container}>
+      <View style={styles.container}>
         <SafeAreaView edges={['top']}>
           <View style={styles.uploadingContainer}>
             <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImage }} style={commonStyles.image} resizeMode="cover" />
+              <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
             </View>
             <Text style={styles.errorIcon}>❌</Text>
             <Text style={styles.uploadingText}>Something went wrong</Text>
             <Text style={styles.uploadingSubtext}>{errorMessage}</Text>
-            <View style={{ marginTop: spacing.lg, width: '100%' }}>
+            <View style={styles.buttonWrapper}>
               <Button title="TRY AGAIN" onPress={reset} />
             </View>
           </View>
@@ -252,12 +251,12 @@ export default function Home({ onGoToCloset }: HomeProps) {
   // Show results
   if (flowState === 'results' && selectedImage) {
     return (
-      <View style={commonStyles.container}>
-        <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      <View style={styles.container}>
+        <SafeAreaView edges={['top']} style={styles.flex}>
           <ScrollView contentContainerStyle={styles.resultsContainer}>
             <View style={styles.resultsHeader}>
               <View style={styles.imagePreview}>
-                <Image source={{ uri: selectedImage }} style={commonStyles.image} resizeMode="cover" />
+                <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
               </View>
               <View style={styles.successBadge}>
                 <Text style={styles.successText}>✓ Uploaded Successfully</Text>
@@ -283,7 +282,7 @@ export default function Home({ onGoToCloset }: HomeProps) {
                       {item.url ? (
                         <Image 
                           source={{ uri: item.url }} 
-                          style={commonStyles.image} 
+                          style={styles.image} 
                           resizeMode="cover"
                           onError={() => console.log('Image failed to load:', item.url)}
                         />
@@ -319,7 +318,7 @@ export default function Home({ onGoToCloset }: HomeProps) {
   }
 
   return (
-    <View style={commonStyles.container}>
+    <View style={styles.container}>
       <SafeAreaView edges={['top']}>
         <View style={styles.mainScreenContainer}>
           <View style={styles.mainScreenContent}>
@@ -345,9 +344,16 @@ export default function Home({ onGoToCloset }: HomeProps) {
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#112e19',
+  },
+  flex: {
+    flex: 1,
+  },
   uploadingContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
+    paddingHorizontal: 24,
+    paddingVertical: 24,
     minHeight: '100%',
     justifyContent: 'center',
     alignItems: 'center',
@@ -357,58 +363,62 @@ const styles = StyleSheet.create({
     height: 200,
     borderRadius: 20,
     overflow: 'hidden',
-    marginBottom: spacing.lg,
+    marginBottom: 24,
+  },
+  image: {
+    width: '100%',
+    height: '100%',
   },
   successBadge: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    backgroundColor: '#58cc02',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 12,
-    marginBottom: spacing.md,
+    marginBottom: 16,
   },
   successText: {
     fontSize: 14,
     fontWeight: '600',
-    color: colors.white,
+    color: '#fff',
   },
   uploadingText: {
     fontSize: 20,
     fontWeight: '700',
-    color: colors.white,
-    marginTop: spacing.md,
+    color: '#fff',
+    marginTop: 16,
   },
   uploadingSubtext: {
     fontSize: 14,
-    color: colors.gray,
-    marginTop: spacing.sm,
+    color: '#9ca3af',
+    marginTop: 8,
   },
   resultsContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
+    paddingHorizontal: 24,
+    paddingVertical: 24,
     paddingBottom: 100,
   },
   resultsHeader: {
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: 24,
   },
   resultTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: colors.white,
-    marginBottom: spacing.sm,
+    color: '#fff',
+    marginBottom: 8,
   },
   resultSubtitle: {
     fontSize: 16,
-    color: colors.gray,
+    color: '#9ca3af',
     textAlign: 'center',
   },
   similarItemsContainer: {
-    marginBottom: spacing.lg,
+    marginBottom: 24,
   },
   similarItemCard: {
-    backgroundColor: colors.card,
+    backgroundColor: '#1a4024',
     borderRadius: 16,
-    padding: spacing.md,
+    padding: 16,
     marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -418,79 +428,79 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 12,
     overflow: 'hidden',
-    marginRight: spacing.md,
+    marginRight: 16,
   },
   similarItemInfo: {
     flex: 1,
   },
   similarItemFilename: {
     fontSize: 14,
-    color: colors.gray,
+    color: '#9ca3af',
     marginBottom: 4,
   },
   similarItemScore: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.primary,
+    color: '#58cc02',
   },
   emptyCard: {
-    backgroundColor: colors.card,
+    backgroundColor: '#1a4024',
     borderRadius: 20,
-    padding: spacing.lg,
+    padding: 24,
     alignItems: 'center',
-    marginBottom: spacing.md,
+    marginBottom: 16,
   },
   emptyIcon: {
     fontSize: 40,
-    marginBottom: spacing.sm,
+    marginBottom: 8,
   },
   emptyTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: colors.white,
+    color: '#fff',
     marginBottom: 4,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: colors.gray,
+    color: '#9ca3af',
   },
   s3KeyText: {
     fontSize: 12,
-    color: colors.grayDark,
+    color: '#6b7280',
     fontFamily: 'monospace',
-    marginBottom: spacing.sm,
+    marginBottom: 8,
   },
   similarItemS3Key: {
     fontSize: 11,
-    color: colors.grayDark,
+    color: '#6b7280',
     fontFamily: 'monospace',
     marginTop: 4,
   },
   progressBar: {
     width: '80%',
     height: 6,
-    backgroundColor: colors.card,
+    backgroundColor: '#1a4024',
     borderRadius: 3,
-    marginTop: spacing.md,
+    marginTop: 16,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: colors.primary,
+    backgroundColor: '#58cc02',
   },
   progressText: {
     fontSize: 14,
-    color: colors.gray,
-    marginTop: spacing.sm,
+    color: '#9ca3af',
+    marginTop: 8,
   },
   errorIcon: {
     fontSize: 60,
-    marginBottom: spacing.md,
+    marginBottom: 16,
   },
   placeholderImage: {
     width: '100%',
     height: '100%',
-    backgroundColor: colors.card,
+    backgroundColor: '#1a4024',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -501,8 +511,8 @@ const styles = StyleSheet.create({
     minHeight: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingHorizontal: 24,
+    paddingBottom: 16,
   },
   mainScreenContent: {
     width: '100%',
@@ -511,26 +521,30 @@ const styles = StyleSheet.create({
   mainTitle: {
     fontSize: 32,
     fontWeight: '700',
-    color: colors.white,
+    color: '#fff',
     textAlign: 'center',
-    marginBottom: spacing.sm,
+    marginBottom: 8,
   },
   mainSubtitle: {
     fontSize: 16,
-    color: colors.gray,
+    color: '#9ca3af',
     textAlign: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: 32,
   },
   buttonContainer: {
-    marginBottom: spacing.lg,
+    marginBottom: 24,
+  },
+  buttonWrapper: {
+    marginTop: 24,
+    width: '100%',
   },
   closetLink: {
     alignItems: 'center',
-    paddingVertical: spacing.md,
+    paddingVertical: 16,
   },
   closetLinkText: {
     fontSize: 16,
-    color: colors.primary,
+    color: '#58cc02',
     fontWeight: '600',
   },
 });
