@@ -88,3 +88,56 @@ export const compareImages = async (s3Key1: string, s3Key2: string): Promise<Com
   return response.json();
 };
 
+// ============================================================================
+// Google Auth
+// ============================================================================
+
+export interface AuthResponse {
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    picture?: string;
+  };
+  accessToken: string;
+}
+
+/**
+ * Verify Google ID token with backend and create/login user
+ * 
+ * @param idToken - The ID token from Google Sign-In
+ * @returns User data and session token
+ * 
+ * @example
+ * ```ts
+ * const { idToken } = useGoogleAuth();
+ * 
+ * if (idToken) {
+ *   const { user, accessToken } = await verifyGoogleToken(idToken);
+ *   // Store accessToken for authenticated requests
+ *   // Navigate to home screen
+ * }
+ * ```
+ */
+export const verifyGoogleToken = async (idToken: string): Promise<AuthResponse> => {
+  console.log('🔐 Verifying Google token with backend...');
+  
+  const response = await fetch(`${API_BASE_URL}/auth/google`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ id_token: idToken }),
+  });
+
+  if (!response.ok) {
+    const error: ErrorResponse = await response.json();
+    console.error('❌ Token verification failed:', error);
+    throw new Error(error.error || 'Authentication failed');
+  }
+
+  const result = await response.json();
+  console.log('✅ Authentication successful:', result.user.email);
+  return result;
+};
+

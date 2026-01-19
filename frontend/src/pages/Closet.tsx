@@ -4,7 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadImage } from '../services/api';
 
-export default function Closet() {
+interface ClosetProps {
+  user: { email: string; name: string } | null;
+  onLogout: () => void;
+}
+
+export default function Closet({ user, onLogout }: ClosetProps) {
   const [items, setItems] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
 
@@ -47,9 +52,21 @@ export default function Closet() {
       <SafeAreaView edges={['top']}>
         <View style={styles.innerContainer}>
         <View style={styles.header}>
-          <Text style={styles.title}>
-            My Closet
-          </Text>
+          <View style={styles.headerTop}>
+            <View style={styles.titleContainer}>
+              <Text style={styles.title}>My Closet</Text>
+              {user && (
+                <Text style={styles.userEmail}>{user.email}</Text>
+              )}
+            </View>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={onLogout}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.logoutText}>Sign Out</Text>
+            </TouchableOpacity>
+          </View>
           <Text style={styles.subtitle}>
             {items.length} {items.length === 1 ? 'item' : 'items'}
           </Text>
@@ -112,11 +129,38 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 16,
   },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  titleContainer: {
+    flex: 1,
+  },
   title: {
     fontSize: 32,
     fontWeight: '700',
     color: '#fff',
-    marginBottom: 8,
+    marginBottom: 4,
+  },
+  userEmail: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginBottom: 4,
+  },
+  logoutButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: '#1a4024',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#58cc02',
+  },
+  logoutText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#58cc02',
   },
   subtitle: {
     fontSize: 16,

@@ -3,6 +3,7 @@ from flask import Flask
 from flask_cors import CORS
 from .routes.image_routes import image_bp
 from .routes.health_check import health_bp
+from .routes.auth_routes import auth_bp
 
 def create_app() -> Flask:
 
@@ -24,5 +25,6 @@ def create_app() -> Flask:
     # Blueprints
     app.register_blueprint(image_bp)
     app.register_blueprint(health_bp)
+    app.register_blueprint(auth_bp)
 
     return app
