@@ -2,7 +2,9 @@ from flask import Blueprint, request, jsonify
 from ..utils.helpers import allowed_file
 from ..services.storage_service import save_upload, list_uploaded
 from ..services.similarity_service import compute_similarity
-from storage.aws_s3 import upload_image, list_user_images, get_presigned_url
+
+# Lazy import aws_s3 - don't import at module load time to avoid boto3 slow startup
+# from storage.aws_s3 import upload_image, list_user_images, get_presigned_url
 
 # Create blueprint for image routes to main app
 image_bp = Blueprint("images", __name__)
@@ -29,6 +31,7 @@ def upload():
 
     # Save file
     try:
+        from storage.aws_s3 import upload_image
         s3_key = upload_image(file) # Change this later to upload_image(file,user_id)
 
         if not s3_key:
@@ -88,6 +91,7 @@ def list_files():
         return jsonify({"error": "user_id is required"}), 400
     
     try:
+        from storage.aws_s3 import list_user_images
         files = list_user_images(user_id) 
         
         return jsonify({

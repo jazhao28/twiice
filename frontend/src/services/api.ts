@@ -1,6 +1,6 @@
-// Use your machine's local IP address (not localhost) for mobile testing
-// Find it by running: ipconfig getifaddr en0 (Mac) or ipconfig (Windows)
-const API_BASE_URL = 'http://11.28.81.60:8765';
+// iOS Simulator can use localhost since it shares the host's network
+// For physical devices, you would need the local IP address
+const API_BASE_URL = 'http://localhost:8765';
 
 export interface UploadResponse {
   message: string;
@@ -25,33 +25,44 @@ export const uploadImage = async (uri: string): Promise<UploadResponse> => {
   // Extract filename from URI
   const filename = uri.split('/').pop() || 'image.jpg';
   
-  // Create file object for upload
-  const file = {
-    uri,
-    type: 'image/jpeg',
-    name: filename,
-  } as any;
+  // Determine MIME type from extension
+  const extension = filename.split('.').pop()?.toLowerCase();
+  const mimeType = extension === 'png' ? 'image/png' : 'image/jpeg';
   
-  formData.append('file', file);
+  // Create file object for React Native FormData
+  // @ts-ignore - React Native's FormData accepts this format
+  formData.append('file', {
+    uri,
+    type: mimeType,
+    name: filename,
+  });
 
   try {
     const response = await fetch(`${API_BASE_URL}/upload`, {
       method: 'POST',
       body: formData,
-      // Don't set Content-Type - let fetch set it automatically with boundary
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
     });
 
     console.log('📨 Response status:', response.status);
 
     if (!response.ok) {
-      const error: ErrorResponse = await response.json();
+      const errorText = await response.text();
+      let error: ErrorResponse;
+      try {
+        error = JSON.parse(errorText);
+      } catch {
+        error = { error: errorText || 'Upload failed' };
+      }
       throw new Error(error.error || 'Upload failed');
     }
 
     const result = await response.json();
     console.log('✅ Upload successful:', result);
     return result;
-  } catch (error) {
+  } catch (error: any) {
     console.error('❌ Upload error:', error);
     throw error;
   }
