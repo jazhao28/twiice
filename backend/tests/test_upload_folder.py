@@ -4,6 +4,11 @@ import jwt
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 
+# How to use:
+# 1. Ensure you have the all the required .env variables (AWS key from Wing and JWT key from Gabe)
+# 2. From root directory, run python3 -m backend.app.main
+# 3. In seperate terminal, run this file
+
 load_dotenv()
 
 # --- Configuration ---
