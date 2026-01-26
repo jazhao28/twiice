@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   Image,
   Alert,
+  StyleSheet,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -25,7 +26,7 @@ export default function UploadForm() {
 
     // Launch image picker
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 1,
@@ -37,84 +38,99 @@ export default function UploadForm() {
   };
 
   return (
-    <View className="w-full items-center">
+    <View style={styles.container}>
       {selectedImage ? (
-        <View 
-          style={{ 
-            width: '100%',
-            aspectRatio: 1,
-            backgroundColor: '#f7f7f7',
-            borderRadius: 24,
-            overflow: 'hidden',
-            marginBottom: 24,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.1,
-            shadowRadius: 8,
-            elevation: 3,
-          }}
-        >
+        <View style={styles.imageContainer}>
           <Image
             source={{ uri: selectedImage }}
-            className="w-full h-full"
+            style={styles.image}
             resizeMode="cover"
           />
         </View>
       ) : (
-        <View 
-          style={{ 
-            width: '100%',
-            aspectRatio: 1,
-            backgroundColor: '#f7f7f7',
-            borderRadius: 24,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 24,
-          }}
-        >
-          <View style={{
-            width: 100,
-            height: 100,
-            borderRadius: 50,
-            backgroundColor: '#fff',
-            alignItems: 'center',
-            justifyContent: 'center',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.1,
-            shadowRadius: 4,
-            elevation: 2,
-          }}>
-            <Text style={{ fontSize: 48 }}>📷</Text>
+        <View style={styles.placeholderContainer}>
+          <View style={styles.iconCircle}>
+            <Text style={styles.cameraIcon}>📷</Text>
           </View>
         </View>
       )}
 
       <TouchableOpacity
-        style={{
-          width: '100%',
-          backgroundColor: '#58cc02',
-          borderRadius: 16,
-          paddingVertical: 18,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.2,
-          shadowRadius: 8,
-          elevation: 4,
-        }}
+        style={styles.button}
         onPress={pickImage}
         activeOpacity={0.9}
       >
-        <Text style={{ 
-          color: '#fff', 
-          fontSize: 18, 
-          fontWeight: '700', 
-          textAlign: 'center',
-        }}>
+        <Text style={styles.buttonText}>
           {selectedImage ? 'Change Photo' : 'Upload Photo'}
         </Text>
       </TouchableOpacity>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  imageContainer: {
+    width: '100%',
+    aspectRatio: 1,
+    backgroundColor: '#f7f7f7',
+    borderRadius: 24,
+    overflow: 'hidden',
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+  placeholderContainer: {
+    width: '100%',
+    aspectRatio: 1,
+    backgroundColor: '#f7f7f7',
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  iconCircle: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  cameraIcon: {
+    fontSize: 48,
+  },
+  button: {
+    width: '100%',
+    backgroundColor: '#58cc02',
+    borderRadius: 16,
+    paddingVertical: 18,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  buttonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+});
 

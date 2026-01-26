@@ -3,6 +3,7 @@
     "name": "ClosetLens",
     "slug": "closetlens",
     "version": "1.0.0",
+    "scheme": "closetlens",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "splash": {

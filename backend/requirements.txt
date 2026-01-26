@@ -1,2 +1,14 @@
 boto3
 python-dotenv
+flask
+flask-cors
+pillow
+google-auth
+requests
+pyjwt
+numpy
+Pillow
+torch
+torchvision
+open_clip_torch
+faiss-cpu
