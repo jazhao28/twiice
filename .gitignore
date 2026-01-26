@@ -8,6 +8,7 @@ yarn-error.log*
 # Python / Backend
 *.pyc
 __pycache__/
+*.pyc
 *.py[cod]
 *$py.class
 *.so
