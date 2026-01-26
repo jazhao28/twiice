@@ -2,7 +2,9 @@ from flask import Blueprint, request, jsonify
 from ..utils.helpers import allowed_file
 from ..services.storage_service import save_upload, list_uploaded
 from ..services.similarity_service import compute_similarity
-from backend.storage.aws_s3 import upload_image, list_user_images, get_presigned_url
+
+# Lazy import aws_s3 - don't import at module load time to avoid boto3 slow startup
+# from storage.aws_s3 import upload_image, list_user_images, get_presigned_url
 
 # Create blueprint for image routes to main app
 image_bp = Blueprint("images", __name__)
@@ -29,6 +31,7 @@ def upload():
 
     # Save file
     try:
+        from storage.aws_s3 import upload_image
         s3_key = upload_image(file) # Change this later to upload_image(file,user_id)
 
         if not s3_key:
@@ -44,25 +47,25 @@ def upload():
 def compare():
     """
     POST /compare
+    Expected JSON: { "s3_key_1": "...", "s3_key_2": "..." }
     """
 
     data = request.get_json(silent=True) or {}
 
-    file1 = data.get("file1")
-    file2 = data.get("file2")
+    s3_key_1 = data.get("s3_key_1")
+    s3_key_2 = data.get("s3_key_2")
 
-    if not file1 or not file2:
-        return jsonify({"error": "Both file1 and file2 are required"}), 400
+    if not s3_key_1 or not s3_key_2:
+        return jsonify({"error": "Both s3_key_1 and s3_key_2 are required"}), 400
 
-    similarity = compute_similarity(file1, file2)
+    similarity = compute_similarity(s3_key_1, s3_key_2)
 
     return jsonify(
         {
-            "file1": file1,
-            "file2": file2,
+            "s3_key_1": s3_key_1,
+            "s3_key_2": s3_key_2,
             "similarity": similarity,
-            "message": "Comparison successful",
-            "note": "This is a placeholder"
+            "message": "Comparison successful"
         }
     ), 200
 
@@ -88,6 +91,7 @@ def list_files():
         return jsonify({"error": "user_id is required"}), 400
     
     try:
+        from storage.aws_s3 import list_user_images
         files = list_user_images(user_id) 
         
         return jsonify({
