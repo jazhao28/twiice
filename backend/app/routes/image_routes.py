@@ -4,9 +4,12 @@ from ..services.storage_service import save_upload, list_uploaded
 from ..services.similarity_service import compute_similarity
 from ..utils.auth import require_auth
 import uuid
+import logging
 
 # Lazy import aws_s3 - don't import at module load time to avoid boto3 slow startup
 # from storage.aws_s3 import upload_image, list_user_images, get_presigned_url
+
+logger = logging.getLogger(__name__)
 
 # Create blueprint for image routes to main app
 image_bp = Blueprint("images", __name__)
@@ -129,3 +132,32 @@ def list_files(current_user):
         
     except Exception as e:
         return jsonify({"error": f"Failed to list files: {str(e)}"}), 500
+
+@image_bp.route("/delete/<image_id>", methods=["DELETE"])
+@require_auth
+def delete(current_user, image_id):
+    """
+    DELETE /delete/<image_id>
+    Ensures user can only delete their own data.
+    """
+    user_id = current_user["user_id"]
+    
+    try:
+        from backend.storage.aws_s3 import delete_image
+        from ..services.similarity_service import remove_from_ann_index
+        
+        # 1. Delete from S3 and Metadata.json
+        success = delete_image(user_id, image_id)
+        
+        if success:
+            # 2. Sync with AI Index (remove embedding)
+            remove_from_ann_index(image_id)
+            
+            logger.info(f"User {user_id} successfully deleted image {image_id}")
+            return jsonify({"message": "Successfully deleted image and updated index"}), 200
+        else:
+            return jsonify({"error": "Delete failed"}), 500
+            
+    except Exception as e:
+        logger.error(f"Error in delete route: {str(e)}")
+        return jsonify({"error": str(e)}), 500
