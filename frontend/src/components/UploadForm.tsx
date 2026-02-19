@@ -50,7 +50,7 @@ export default function UploadForm() {
       ) : (
         <View style={styles.placeholderContainer}>
           <View style={styles.iconCircle}>
-            <Text style={styles.cameraIcon}>📷</Text>
+            <Text style={styles.cameraIcon}>CAMERA</Text>
           </View>
         </View>
       )}
