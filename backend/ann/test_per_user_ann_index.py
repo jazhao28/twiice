@@ -499,5 +499,150 @@ class TestPerformanceSanity:
         manager.close()
 
 
+class TestDeletion:
+    """Tests for soft delete (tombstone) behaviour on UserIndex and PerUserIndexManager."""
+
+    def test_deleted_embedding_absent_from_query(self, user_index):
+        """Tombstoned item must not appear in query results."""
+        known = np.ones(DIM, dtype=np.float32)
+        user_index.add_embedding(embedding_id=1, vector=known)
+        for i in range(2, 11):
+            user_index.add_embedding(embedding_id=i, vector=random_vector())
+
+        user_index.delete_embedding(1)
+
+        ids, _ = user_index.query(vector=known, k=10)
+        assert 1 not in ids
+
+    def test_size_decreases_after_delete(self, user_index):
+        """size property reflects only active (non-deleted) embeddings."""
+        user_index.add_embeddings_batch(list(range(10)), random_vectors(10))
+        assert user_index.size == 10
+
+        user_index.delete_embedding(0)
+        assert user_index.size == 9
+
+        user_index.delete_embedding(1)
+        assert user_index.size == 8
+
+    def test_deleted_count_tracks_tombstones(self, user_index):
+        """deleted_count matches the number of tombstoned embeddings."""
+        user_index.add_embeddings_batch(list(range(5)), random_vectors(5))
+        assert user_index.deleted_count == 0
+
+        user_index.delete_embedding(0)
+        user_index.delete_embedding(2)
+        assert user_index.deleted_count == 2
+
+    def test_delete_persists_after_reload(self, temp_dir):
+        """Tombstone survives a save-and-reload cycle."""
+        index_path = os.path.join(temp_dir, "del_persist.index")
+
+        idx1 = UserIndex(user_id=1, index_path=index_path, dimension=DIM)
+        idx1.add_embeddings_batch(list(range(5)), random_vectors(5))
+        idx1.delete_embedding(2)
+        idx1.close()
+
+        idx2 = UserIndex(user_id=1, index_path=index_path, dimension=DIM)
+        assert idx2.size == 4           # 5 added, 1 deleted
+        assert idx2.deleted_count == 1
+        ids, _ = idx2.query(vector=random_vector(), k=10)
+        assert 2 not in ids
+        idx2.close()
+
+    def test_delete_nonexistent_id_no_error(self, user_index):
+        """Deleting an ID that was never added should not raise."""
+        user_index.add_embedding(embedding_id=1, vector=random_vector())
+        user_index.delete_embedding(9999)  # never added — should be fine
+        assert user_index.size == 1
+
+    def test_delete_all_embeddings_returns_empty(self, user_index):
+        """Tombstoning every item causes query to return empty results."""
+        user_index.add_embeddings_batch(list(range(3)), random_vectors(3))
+        for i in range(3):
+            user_index.delete_embedding(i)
+
+        ids, scores = user_index.query(vector=random_vector(), k=10)
+        assert len(ids) == 0
+        assert len(scores) == 0
+
+    def test_deleted_ids_written_to_metadata(self, user_index):
+        """deleted_ids list is persisted in the .meta.json file."""
+        user_index.add_embeddings_batch(list(range(5)), random_vectors(5))
+        user_index.delete_embedding(1)
+        user_index.delete_embedding(3)
+
+        with open(user_index._meta_path) as f:
+            meta = json.load(f)
+
+        assert meta["deleted_ids"] == [1, 3]          # sorted
+        assert meta["embedding_count"] == 3            # 5 - 2
+
+    def test_delete_then_add(self, user_index):
+        """After a delete, newly added embeddings still appear in results."""
+        user_index.add_embeddings_batch(list(range(5)), random_vectors(5))
+        user_index.delete_embedding(0)
+
+        new_vec = np.ones(DIM, dtype=np.float32)
+        user_index.add_embedding(embedding_id=99, vector=new_vec)
+
+        ids, _ = user_index.query(vector=new_vec, k=10)
+        assert 99 in ids
+        assert 0 not in ids
+
+    def test_rebuild_clears_tombstones(self, user_index):
+        """After rebuild, deleted_count resets to 0 and size reflects new data."""
+        user_index.add_embeddings_batch(list(range(10)), random_vectors(10))
+        user_index.delete_embedding(0)
+        user_index.delete_embedding(1)
+        assert user_index.deleted_count == 2
+
+        user_index.rebuild_index([10, 11, 12], random_vectors(3))
+
+        assert user_index.deleted_count == 0
+        assert user_index.size == 3
+
+    # ── Manager-level deletion tests ─────────────────────────────
+
+    def test_manager_delete_embedding(self, manager):
+        """Manager routes delete_embedding to the correct user's index."""
+        manager.add_embeddings_batch(list(range(5)), user_id=1, vectors=random_vectors(5))
+        manager.add_embeddings_batch(list(range(5, 10)), user_id=2, vectors=random_vectors(5))
+
+        manager.delete_embedding(embedding_id=2, user_id=1)
+
+        assert manager.get_user_embedding_count(1) == 4  # user 1 lost one
+        assert manager.get_user_embedding_count(2) == 5  # user 2 unaffected
+
+    def test_manager_delete_user_index(self, temp_dir):
+        """delete_user_index removes files from disk and evicts from cache."""
+        manager = PerUserIndexManager(base_path=temp_dir, dimension=DIM)
+        manager.add_embedding(embedding_id=1, user_id=42, vector=random_vector())
+
+        index_path = os.path.join(temp_dir, "user_42.index")
+        meta_path = os.path.join(temp_dir, "user_42.meta.json")
+        assert os.path.exists(index_path)
+        assert os.path.exists(meta_path)
+
+        manager.delete_user_index(user_id=42)
+
+        assert not os.path.exists(index_path)
+        assert not os.path.exists(meta_path)
+        assert 42 not in manager._indexes  # evicted from cache
+        manager.close()
+
+    def test_delete_user_index_query_returns_empty(self, temp_dir):
+        """Querying a user after their index is deleted returns empty results."""
+        manager = PerUserIndexManager(base_path=temp_dir, dimension=DIM)
+        manager.add_embeddings_batch(list(range(10)), user_id=5, vectors=random_vectors(10))
+
+        manager.delete_user_index(user_id=5)
+
+        ids, scores = manager.query(vector=random_vector(), user_id=5, k=10)
+        assert len(ids) == 0
+        assert len(scores) == 0
+        manager.close()
+
+
 if __name__ == "__main__":
-    pytest.main([__file__, "-v", "--tb=short"])
+    pytest.main([__file__, "-v","-s","--tb=short"])
