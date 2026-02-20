@@ -54,6 +54,7 @@ class UserIndex:
 
         self._lock = threading.RLock()
         self._version = 0
+        self._deleted_ids: set = set()
 
         if not self._load_index():
             self._init_index()
@@ -85,6 +86,7 @@ class UserIndex:
             if meta.get("model_id") != self.model_id:
                 return False
             self._version = meta.get("version", 1)
+            self._deleted_ids = set(meta.get("deleted_ids", []))
 
         self.index = faiss.read_index(self.index_path)
         return True
@@ -101,6 +103,7 @@ class UserIndex:
 
         Builds a new index in memory, writes to a temp file, then renames
         over the old file so readers never see a half-written index.
+        Clears all tombstones since the rebuild already excludes deleted items.
         """
         with self._lock:
             # Build new index in memory
@@ -114,6 +117,9 @@ class UserIndex:
             os.makedirs(os.path.dirname(self.index_path) or ".", exist_ok=True)
             faiss.write_index(self.index, tmp_path)
             os.replace(tmp_path, self.index_path)
+
+            # Tombstones are now baked out — the rebuilt index has no deleted items
+            self._deleted_ids = set()
 
             self._version += 1
             self._write_meta()
@@ -131,7 +137,8 @@ class UserIndex:
             "version": self._version,
             "dimension": self.dimension,
             "model_id": self.model_id,
-            "embedding_count": self.index.ntotal,
+            "embedding_count": self.size,  # active count (excludes tombstones)
+            "deleted_ids": sorted(self._deleted_ids),
             "updated_at": time.time(),
         }
         # Read created_at from existing meta if present
@@ -185,25 +192,62 @@ class UserIndex:
         Works for both image and text query vectors — CLIP places them in
         the same space, so a text query finds similar images and vice versa.
 
+        Tombstoned IDs are silently excluded. We over-fetch from FAISS to
+        compensate so the caller still gets up to k results.
+
         Returns:
             (embedding_ids, similarity_scores) — most similar first.
         """
         with self._lock:
             vector = self._normalize(vector)
-            k = min(k, self.index.ntotal)
+            k = min(k, self.size)  # size excludes tombstones
 
             if k == 0:
                 return np.array([], dtype=np.int64), np.array([], dtype=np.float32)
 
-            similarities, ids = self.index.search(vector, k)
-            # Filter out any -1 ids (FAISS uses -1 for empty results)
-            valid_mask = ids[0] != -1 
-            return ids[0][valid_mask], similarities[0][valid_mask]
+            # Over-fetch to account for tombstoned IDs that will be filtered out
+            fetch_k = min(self.index.ntotal, k + len(self._deleted_ids))
+            similarities, ids = self.index.search(vector, fetch_k)
+
+            # Walk results in similarity order, skip tombstones and -1 slots
+            result_ids, result_scores = [], []
+            for id_, score in zip(ids[0], similarities[0]):
+                if id_ != -1 and id_ not in self._deleted_ids:
+                    result_ids.append(id_)
+                    result_scores.append(score)
+                    if len(result_ids) >= k:
+                        break
+
+            return np.array(result_ids, dtype=np.int64), np.array(result_scores, dtype=np.float32)
+
+    def delete_embedding(self, embedding_id: int):
+        """
+        Soft delete an embedding by tombstoning it.
+
+        The vector stays in the HNSW graph (removing it would corrupt graph
+        edges) but is excluded from all future query results. The tombstone
+        is persisted to the metadata file so it survives restarts.
+
+        No-op if the embedding_id was never added to this index.
+        """
+        with self._lock:
+            # IndexIDMap.id_map holds every custom ID stored in the index.
+            # Only tombstone IDs that actually exist to keep size accurate.
+            known_ids = set(faiss.vector_to_array(self.index.id_map).tolist())
+            if embedding_id not in known_ids:
+                return
+            self._deleted_ids.add(embedding_id)
+            self._write_meta()
 
     @property
     def size(self) -> int:
-        """Number of embeddings in this user's index."""
-        return self.index.ntotal
+        """Number of active (non-deleted) embeddings."""
+        return self.index.ntotal - len(self._deleted_ids)
+
+    @property
+    def deleted_count(self) -> int:
+        """Number of tombstoned embeddings still physically in the HNSW graph."""
+        return len(self._deleted_ids)
 
     def close(self):
         pass
@@ -283,6 +327,28 @@ class PerUserIndexManager:
         """Query a user's closet. Returns (embedding_ids, scores)."""
         user_index = self._get_or_create_index(user_id)
         return user_index.query(vector, k)
+
+    def delete_embedding(self, embedding_id: int, user_id: int):
+        """Soft delete an embedding from a specific user's index."""
+        user_index = self._get_or_create_index(user_id)
+        user_index.delete_embedding(embedding_id)
+
+    def delete_user_index(self, user_id: int):
+        """
+        Permanently delete a user's index and metadata files, and evict
+        from the in-memory cache. Used when a user deletes their account
+        or all their closet items.
+        """
+        with self._lock:
+            index_path = self._get_index_path(user_id)
+            meta_path = _meta_path_for(index_path)
+
+            # Evict from cache before touching files
+            self._indexes.pop(user_id, None)
+
+            for path in [index_path, meta_path]:
+                if os.path.exists(path):
+                    os.remove(path)
 
     # Rebuild is needed if model or dimension changes, to avoid incompatible indexes.
     # Called by caller after they generate new embeddings with the updated model.
