@@ -47,5 +47,26 @@ def main() -> None:
     print(f"cosine(A,D) = {sAD:.4f}")
     print()
 
+    # Text to Image retrieval demo
+    print("Text to Image Retrieval Demo")
+    query = "white sweatpants"
+    
+    # Numerical meaning of the query
+    q = get_text_embedding(query)
+
+    scored = []
+    for p in files:
+        e = get_embedding(p.read_bytes()) # Convert to CLIP
+        score = cosine_sim(q, e)
+        scored.append((score, p.name))
+
+    # Print best matches
+    scored.sort(reverse=True, key=lambda x: x[0])
+    print(f'Query: "{query}"')
+    print("Top matches:")
+    for score, name in scored[:5]:
+        print(f" {score:.4f}  {name}")
+    print()
+
 if __name__ == "__main__":
     main()
