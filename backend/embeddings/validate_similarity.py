@@ -1,13 +1,10 @@
 from __future__ import annotations
 from pathlib import Path
 import numpy as np
-from backend.embeddings.extractor import get_embedding, MODEL_ID, EMBED_DIM
+from backend.embeddings.extractor import get_embedding, get_text_embedding, MODEL_ID, EMBED_DIM
+from backend.embeddings.contract import cosine_sim
 
 EXTS = {".jpg", ".jpeg", ".png", ".webp"}
-
-def cosine_sim(a: np.ndarray, b: np.ndarray) -> float:
-    # We can use this since we L2-normalized the embeddings
-    return float(np.dot(a, b))
 
 def main() -> None:
     img_dir = Path("backend/uploads")
