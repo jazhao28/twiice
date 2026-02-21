@@ -3,8 +3,13 @@ from ..utils.helpers import allowed_file
 from ..services.storage_service import save_upload, list_uploaded
 from ..services.similarity_service import compute_similarity
 from ..utils.auth import require_auth
-from storage.aws_s3 import upload_image, list_user_images, delete_image
 import uuid
+import logging
+
+# Lazy import aws_s3 - don't import at module load time to avoid boto3 slow startup
+# from storage.aws_s3 import upload_image, list_user_images, get_presigned_url
+
+logger = logging.getLogger(__name__)
 
 # Create blueprint for image routes to main app
 image_bp = Blueprint("images", __name__)
@@ -36,6 +41,7 @@ def upload(current_user):
 
     # Save file
     try:
+        from backend.storage.aws_s3 import upload_image
         # Generate a unique image_id
         image_id = uuid.uuid4().hex
         
@@ -112,7 +118,11 @@ def list_files(current_user):
     """
     user_id = current_user["user_id"]
     
+    if not user_id:
+        return jsonify({"error": "user_id is required"}), 400
+    
     try:
+        from backend.storage.aws_s3 import list_user_images
         files = list_user_images(user_id) 
         
         return jsonify({
@@ -123,47 +133,31 @@ def list_files(current_user):
     except Exception as e:
         return jsonify({"error": f"Failed to list files: {str(e)}"}), 500
 
-
-@image_bp.route("/closet", methods=["GET"])
+@image_bp.route("/delete/<image_id>", methods=["DELETE"])
 @require_auth
-def get_closet(current_user):
+def delete(current_user, image_id):
     """
-    GET /closet
-    Returns the authenticated user's closet items in the shape the frontend expects:
-    { "items": [...], "count": N }
-    Each item: { s3_key, filename, uploaded_at, url }
+    DELETE /delete/<image_id>
+    Ensures user can only delete their own data.
     """
     user_id = current_user["user_id"]
-
+    
     try:
-        images = list_user_images(user_id)
-
-        return jsonify({
-            "items": images,
-            "count": len(images)
-        }), 200
-
+        from backend.storage.aws_s3 import delete_image
+        from ..services.similarity_service import remove_from_ann_index
+        
+        # 1. Delete from S3 and Metadata.json
+        success = delete_image(user_id, image_id)
+        
+        if success:
+            # 2. Sync with AI Index (remove embedding)
+            remove_from_ann_index(image_id)
+            
+            logger.info(f"User {user_id} successfully deleted image {image_id}")
+            return jsonify({"message": "Successfully deleted image and updated index"}), 200
+        else:
+            return jsonify({"error": "Delete failed"}), 500
+            
     except Exception as e:
-        return jsonify({"error": f"Failed to load closet: {str(e)}"}), 500
-
-
-@image_bp.route("/closet/<path:s3_key>", methods=["DELETE"])
-@require_auth
-def delete_closet_item(current_user, s3_key):
-    """
-    DELETE /closet/<s3_key>
-    Deletes an image from S3. Enforces ownership — the key must belong to the
-    authenticated user's prefix.
-    """
-    user_id = current_user["user_id"]
-    user_prefix = f"users/{user_id}/images/"
-
-    if not s3_key.startswith(user_prefix):
-        return jsonify({"error": "Access denied. You can only delete your own images."}), 403
-
-    try:
-        delete_image(s3_key)
-        return jsonify({"message": "Item deleted", "s3_key": s3_key}), 200
-
-    except Exception as e:
-        return jsonify({"error": f"Failed to delete item: {str(e)}"}), 500
+        logger.error(f"Error in delete route: {str(e)}")
+        return jsonify({"error": str(e)}), 500

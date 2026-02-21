@@ -1,7 +1,6 @@
 import React from 'react';
-import { View, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, Image, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '../theme';
 
 type Screen = 'upload' | 'closet';
 
@@ -12,47 +11,39 @@ interface NavbarProps {
 
 export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
   return (
-    <View style={styles.container}>
+    <View style={styles.wrapper}>
       <SafeAreaView edges={['bottom']}>
-        <View style={styles.navContent}>
+        <View style={styles.container}>
           <TouchableOpacity
-            style={styles.tabButton}
+            style={[
+              styles.tabButton,
+              activeScreen === 'upload' && styles.tabButtonActive
+            ]}
             onPress={() => onChangeScreen('upload')}
             activeOpacity={0.7}
           >
-            <View style={[
-              styles.iconContainer,
-              activeScreen === 'upload' && styles.iconContainerActive
-            ]}>
-              <Image
-                source={require('../../assets/scan.png')}
-                style={[
-                  styles.icon,
-                  { tintColor: activeScreen === 'upload' ? colors.primary : colors.grayDark }
-                ]}
-                resizeMode="contain"
-              />
-            </View>
+            <Image
+              source={require('../../assets/scan.png')}
+              style={[styles.icon, activeScreen === 'upload' && styles.iconActive]}
+              resizeMode="contain"
+            />
+            <Text style={[styles.label, activeScreen === 'upload' && styles.labelActive]}>Scan</Text>
           </TouchableOpacity>
-          
+
           <TouchableOpacity
-            style={styles.tabButton}
+            style={[
+              styles.tabButton,
+              activeScreen === 'closet' && styles.tabButtonActive
+            ]}
             onPress={() => onChangeScreen('closet')}
             activeOpacity={0.7}
           >
-            <View style={[
-              styles.iconContainer,
-              activeScreen === 'closet' && styles.iconContainerActive
-            ]}>
-              <Image
-                source={require('../../assets/hanger.png')}
-                style={[
-                  styles.icon,
-                  { tintColor: activeScreen === 'closet' ? colors.primary : colors.grayDark }
-                ]}
-                resizeMode="contain"
-              />
-            </View>
+            <Image
+              source={require('../../assets/hanger.png')}
+              style={[styles.icon, activeScreen === 'closet' && styles.iconActive]}
+              resizeMode="contain"
+            />
+            <Text style={[styles.label, activeScreen === 'closet' && styles.labelActive]}>Closet</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -61,36 +52,43 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: colors.background,
-    borderTopWidth: 1,
-    borderTopColor: colors.card,
+  wrapper: {
   },
-  navContent: {
+  container: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingVertical: spacing.md,
+    justifyContent: 'center',
+    marginHorizontal: 60,
+    marginBottom: 0,
+    borderRadius: 32,
+    backgroundColor: '#10b981',
+    padding: 6,
   },
   tabButton: {
     flex: 1,
     alignItems: 'center',
-  },
-  iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: 'transparent',
-    alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 28,
+    gap: 4,
   },
-  iconContainerActive: {
-    backgroundColor: colors.card,
-    borderWidth: 3,
-    borderColor: colors.primary,
+  tabButtonActive: {
+    backgroundColor: '#ffffff',
   },
   icon: {
-    width: 32,
-    height: 32,
+    width: 24,
+    height: 24,
+    tintColor: '#ffffff',
+  },
+  iconActive: {
+    tintColor: '#10b981',
+  },
+  label: {
+    fontSize: 11,
+    fontFamily: 'Ubuntu-Medium',
+    color: '#ffffff',
+  },
+  labelActive: {
+    color: '#10b981',
   },
 });

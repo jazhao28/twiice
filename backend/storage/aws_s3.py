@@ -70,7 +70,7 @@ def update_user_metadata(user_id, image_id):
     )
     print("DEBUG: Metadata upload complete!")
 
-def upload_image(image_file, user_id: str, image_id: str):
+def upload_image(image_file, user_id = CURRENT_USER_ID, image_id = None):
     """
     1. Resizes the image to the standard resolution.
     2. Uploads the processed image to AWS S3.
@@ -115,25 +115,66 @@ def download_image(s3_key):
     return response['Body'].read()
 
 def list_user_images(user_id):
-    """List all images for a user."""
-    prefix = f"users/{user_id}/images/"
-    response = s3.list_objects_v2(Bucket=BUCKET_NAME, Prefix=prefix)
-    files = []
+    """List all images for a user by reading the metadata.json file."""
+    metadata_key = f"users/{user_id}/metadata.json"
+    
     try:
-        if 'Contents' in response:
-            for obj in response.get('Contents', []):
-                if obj['Key'] != prefix:  # Skip the folder itself
-                    files.append({
-                        's3_key': obj['Key'],
-                        'filename': os.path.basename(obj['Key']),
-                        'uploaded_at': obj['LastModified'].isoformat(),
-                        'url': get_presigned_url(obj['Key'])
-                    })
-        return files
-    except Exception as e:
-        print(f"Error listing files: {e}")
-        return []
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=metadata_key)
+        metadata = json.loads(response['Body'].read().decode('utf-8'))
+        
+        images = metadata.get("images", [])
+        
+        # Add the presigned URLs so the frontend can actually see the images
+        for img in images:
+            img['url'] = get_presigned_url(img['s3_key'])
+            # Ensure filename is present if your UI expects it
+            img['filename'] = os.path.basename(img['s3_key'])
+            
+        return images
+        
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'NoSuchKey':
+            logger.info(f"No metadata file found for user {user_id}")
+            return []
+        raise e
 
-def delete_image(s3_key):
-    """Delete an image from S3."""
-    s3.delete_object(Bucket=BUCKET_NAME, Key=s3_key)
+def delete_image(user_id, image_id):
+    """
+    1. Removes the physical image from S3.
+    2. Removes the image entry from the user's metadata.json.
+    """
+    s3_key = f"users/{user_id}/images/{image_id}.jpg"
+    metadata_key = f"users/{user_id}/metadata.json"
+
+    try:
+        # 1. Delete physical image
+        s3.delete_object(Bucket=BUCKET_NAME, Key=s3_key)
+        logger.info(f"Deleted S3 object: {s3_key}")
+
+        # 2. Update metadata.json to prevent "orphaned" references
+        try:
+            response = s3.get_object(Bucket=BUCKET_NAME, Key=metadata_key)
+            metadata = json.loads(response['Body'].read().decode('utf-8'))
+            
+            # Filter out the deleted image
+            original_count = len(metadata["images"])
+            metadata["images"] = [img for img in metadata["images"] if img["image_id"] != image_id]
+            
+            if len(metadata["images"]) < original_count:
+                s3.put_object(
+                    Bucket=BUCKET_NAME,
+                    Key=metadata_key,
+                    Body=json.dumps(metadata),
+                    ContentType='application/json'
+                )
+                logger.info(f"Updated metadata for user {user_id} (removed {image_id})")
+        except ClientError as e:
+            if e.response['Error']['Code'] == 'NoSuchKey':
+                logger.warning(f"Metadata file missing for user {user_id} during delete.")
+            else:
+                raise e
+
+        return True
+    except Exception as e:
+        logger.error(f"Failed to delete image {image_id}: {str(e)}")
+        return False

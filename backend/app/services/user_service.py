@@ -30,34 +30,24 @@ def _save_users(users: Dict):
 
 def find_or_create_user(google_id: str, email: str, name: str, picture: Optional[str] = None) -> Dict:
     """
-    Find existing user or create new one
-    
-    Args:
-        google_id: Google user ID (sub)
-        email: User email
-        name: User name
-        picture: User profile picture URL
-    
-    Returns:
-        User dict with id, email, name, picture, created_at
+    Find existing Google user or create new one.
+    The internal user_id is the Google sub directly (unchanged for backward compatibility).
     """
     users = _load_users()
     
-    # Check if user exists
     if google_id in users:
         user = users[google_id]
-        # Update user info in case it changed
         user["email"] = email
         user["name"] = name
         user["picture"] = picture
         user["last_login"] = datetime.utcnow().isoformat()
         _save_users(users)
-        print(f"✅ Existing user logged in: {email}")
+        print(f"✅ Existing Google user logged in: {email}")
         return user
     
-    # Create new user
     new_user = {
         "id": google_id,
+        "provider": "google",
         "email": email,
         "name": name,
         "picture": picture,
@@ -67,8 +57,45 @@ def find_or_create_user(google_id: str, email: str, name: str, picture: Optional
     
     users[google_id] = new_user
     _save_users(users)
-    print(f"✅ New user created: {email}")
-    
+    print(f"✅ New Google user created: {email}")
+    return new_user
+
+
+def find_or_create_user_apple(apple_sub: str, email: Optional[str], name: str) -> Dict:
+    """
+    Find existing Apple user or create new one.
+    Internal user_id is prefixed with 'apple_' to avoid collisions with Google subs.
+    Apple only provides email and name on the very first sign-in; subsequent logins
+    only supply the sub, so we preserve whatever was stored.
+    """
+    users = _load_users()
+    user_id = f"apple_{apple_sub}"
+
+    if user_id in users:
+        user = users[user_id]
+        # Only overwrite stored values when Apple actually provides them
+        if email:
+            user["email"] = email
+        if name and name != "Apple User":
+            user["name"] = name
+        user["last_login"] = datetime.utcnow().isoformat()
+        _save_users(users)
+        print(f"✅ Existing Apple user logged in: {user.get('email', user_id)}")
+        return user
+
+    new_user = {
+        "id": user_id,
+        "provider": "apple",
+        "email": email or "",
+        "name": name,
+        "picture": None,
+        "created_at": datetime.utcnow().isoformat(),
+        "last_login": datetime.utcnow().isoformat()
+    }
+
+    users[user_id] = new_user
+    _save_users(users)
+    print(f"✅ New Apple user created: {email or user_id}")
     return new_user
 
 

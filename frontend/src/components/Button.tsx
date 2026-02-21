@@ -28,7 +28,7 @@ export default function Button({ title, onPress, variant = 'primary', disabled =
 
 const styles = StyleSheet.create({
   button: {
-    paddingVertical: 20,
+    paddingVertical: 22,
     paddingHorizontal: 60,
     borderRadius: 16,
     alignItems: 'center',
@@ -41,14 +41,14 @@ const styles = StyleSheet.create({
   },
   secondary: {
     backgroundColor: colors.card,
-    borderBottomColor: '#0f2010',
+    borderBottomColor: '#d1d5db',
   },
   disabled: {
     opacity: 0.5,
   },
   text: {
     fontSize: 20,
-    fontWeight: '800',
+    fontFamily: 'Ubuntu-Bold',
     color: colors.white,
     letterSpacing: 1,
   },

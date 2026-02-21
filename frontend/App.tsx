@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { View, StatusBar, StyleSheet, Alert, ActivityIndicator, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
 import Login from './src/pages/Login';
 import Home from './src/pages/Home';
 import Closet from './src/pages/Closet';
 import Navbar from './src/components/Navbar';
-import { getStoredUser, clearAuth } from './src/utils/authStorage';
+import { getStoredUser, getAccessToken, clearAuth } from './src/utils/authStorage';
 
 type Screen = 'upload' | 'closet';
 
@@ -17,8 +18,16 @@ interface User {
 }
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    'Ubuntu-Light': require('./assets/fonts/Ubuntu/Ubuntu-Light.ttf'),
+    'Ubuntu-Regular': require('./assets/fonts/Ubuntu/Ubuntu-Regular.ttf'),
+    'Ubuntu-Medium': require('./assets/fonts/Ubuntu/Ubuntu-Medium.ttf'),
+    'Ubuntu-Bold': require('./assets/fonts/Ubuntu/Ubuntu-Bold.ttf'),
+  });
+
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [accessToken, setAccessToken] = useState<string>('');
   const [screen, setScreen] = useState<Screen>('upload');
   const [isLoading, setIsLoading] = useState(true);
 
@@ -29,14 +38,19 @@ export default function App() {
 
   const checkAuth = async () => {
     try {
-      const storedUser = await getStoredUser();
-      if (storedUser) {
+      const [storedUser, storedToken] = await Promise.all([
+        getStoredUser(),
+        getAccessToken(),
+      ]);
+      
+      if (storedUser && storedToken) {
         setUser(storedUser);
+        setAccessToken(storedToken);
         setIsAuthenticated(true);
-        console.log('✅ Auto-login successful:', storedUser.email);
+        console.log('Auto-login successful:', storedUser.email);
       }
     } catch (error) {
-      console.error('❌ Auto-login failed:', error);
+      console.error('Auto-login failed:', error);
     } finally {
       setIsLoading(false);
     }
@@ -45,6 +59,10 @@ export default function App() {
   const handleLoginSuccess = (userData: User) => {
     setUser(userData);
     setIsAuthenticated(true);
+    // Token is already saved in storage by Login component
+    getAccessToken().then((token: string | null) => {
+      if (token) setAccessToken(token);
+    });
   };
 
   const handleLogout = () => {
@@ -60,21 +78,22 @@ export default function App() {
             await clearAuth();
             setIsAuthenticated(false);
             setUser(null);
+            setAccessToken('');
             setScreen('upload');
-            console.log('✅ User signed out');
+            console.log('User signed out');
           },
         },
       ]
     );
   };
 
-  // Show loading screen while checking auth
-  if (isLoading) {
+  // Show loading screen while checking auth or loading fonts
+  if (isLoading || !fontsLoaded) {
     return (
       <SafeAreaProvider>
         <View style={[styles.container, styles.centerContent]}>
-          <StatusBar barStyle="light-content" backgroundColor="#112e19" />
-          <ActivityIndicator size="large" color="#58cc02" />
+          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+          <ActivityIndicator size="large" color="#10b981" />
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
       </SafeAreaProvider>
@@ -86,7 +105,7 @@ export default function App() {
     return (
       <SafeAreaProvider>
         <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#112e19" />
+          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
           <Login onLoginSuccess={handleLoginSuccess} />
         </View>
       </SafeAreaProvider>
@@ -97,13 +116,15 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#112e19" />
+        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
         {screen === 'upload' ? (
-          <Home onGoToCloset={() => setScreen('closet')} />
+          <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
         ) : (
-          <Closet user={user} onLogout={handleLogout} />
+          <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
         )}
-        <Navbar activeScreen={screen} onChangeScreen={setScreen} />
+        <View style={styles.navbarLayer}>
+          <Navbar activeScreen={screen} onChangeScreen={setScreen} />
+        </View>
       </View>
     </SafeAreaProvider>
   );
@@ -112,7 +133,14 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#112e19',
+    backgroundColor: '#ffffff',
+  },
+  navbarLayer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 100,
   },
   centerContent: {
     justifyContent: 'center',
@@ -120,8 +148,9 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     color: '#9ca3af',
-    fontSize: 16,
-    marginTop: 16,
+    fontSize: 17,
+    marginTop: 20,
+    fontFamily: 'Ubuntu-Medium',
   },
 });
 
