@@ -15,11 +15,20 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.closetlens.app",
-      "newArchEnabled": false
+      "newArchEnabled": false,
+      "entitlements": {
+        "com.apple.developer.applesignin": [
+          "Default"
+        ]
+      },
+      "appleTeamId": "P438329H38"
     },
     "android": {
       "package": "com.closetlens.app",
-      "newArchEnabled": false
+      "newArchEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       [
@@ -27,11 +36,12 @@
         {
           "photosPermission": "The app needs access to your photos to let you upload clothing images."
         }
-      ]
+      ],
+      "expo-apple-authentication",
+      "expo-font"
     ],
     "experiments": {
       "tsconfigPaths": true
     }
   }
 }
-
