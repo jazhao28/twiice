@@ -18,23 +18,6 @@ interface GoogleSignInButtonProps {
   text?: string;
 }
 
-/**
- * Google Sign-In button component
- * 
- * @example
- * ```tsx
- * <GoogleSignInButton 
- *   onSuccess={async (idToken) => {
- *     // Verify token on your backend
- *     const user = await api.verifyGoogleToken(idToken);
- *     navigation.navigate('Home');
- *   }}
- *   onError={(error) => {
- *     Alert.alert('Sign-in failed', error);
- *   }}
- * />
- * ```
- */
 export function GoogleSignInButton({
   onSuccess,
   onError,
@@ -93,11 +76,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    height: 52,
   },
   buttonDisabled: {
     opacity: 0.7,
@@ -107,8 +86,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   googleIcon: {
-    width: 20,
-    height: 20,
+    width: 24,
+    height: 24,
     marginRight: 12,
   },
   text: {
