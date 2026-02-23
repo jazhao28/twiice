@@ -113,7 +113,7 @@ def files():
 @require_auth
 def list_files(current_user):
     """
-    GET /list-files?user_id=1
+    GET /list-files
     Returns JSON list of filenames from AWS S3
     """
     user_id = current_user["user_id"]
@@ -127,7 +127,7 @@ def list_files(current_user):
         
         return jsonify({
             "user_id": user_id,
-            "images": files # formatted [{s3_key: ..., filename: ... , url: ...}, ...]
+            "images": files
         }), 200
         
     except Exception as e:

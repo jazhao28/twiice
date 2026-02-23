@@ -3,7 +3,8 @@
 const API_BASE_URL = 'http://localhost:8765';
 
 export interface UploadResponse {
-  message: string;
+  image_id: string;
+  user_id: string;
   s3_key: string;
 }
 
@@ -16,9 +17,21 @@ export interface CompareResponse {
   message: string;
 }
 
-export const uploadImage = async (uri: string): Promise<UploadResponse> => {
-  console.log('📤 Uploading image to:', `${API_BASE_URL}/upload`);
-  console.log('📷 Image URI:', uri);
+export interface ClosetItem {
+  s3_key: string;
+  filename: string;
+  uploaded_at: string;
+  url: string;
+}
+
+export interface ClosetResponse {
+  items: ClosetItem[];
+  count: number;
+}
+
+export const uploadImage = async (uri: string, accessToken: string): Promise<UploadResponse> => {
+  console.log('Uploading image to:', `${API_BASE_URL}/upload`);
+  console.log('Image URI:', uri);
   
   const formData = new FormData();
   
@@ -43,10 +56,11 @@ export const uploadImage = async (uri: string): Promise<UploadResponse> => {
       body: formData,
       headers: {
         'Content-Type': 'multipart/form-data',
+        'Authorization': `Bearer ${accessToken}`,
       },
     });
 
-    console.log('📨 Response status:', response.status);
+    console.log('Response status:', response.status);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -60,30 +74,63 @@ export const uploadImage = async (uri: string): Promise<UploadResponse> => {
     }
 
     const result = await response.json();
-    console.log('✅ Upload successful:', result);
+    console.log('Upload successful:', result);
     return result;
   } catch (error: any) {
-    console.error('❌ Upload error:', error);
+    console.error('Upload error:', error);
     throw error;
   }
 };
 
-export const listUserImages = async (userId: string = 'test_id') => {
-  const response = await fetch(`${API_BASE_URL}/list-files?user_id=${userId}`);
-  
-  if (!response.ok) {
-    const error: ErrorResponse = await response.json();
-    throw new Error(error.error || 'Failed to fetch images');
+export const getCloset = async (accessToken: string): Promise<ClosetResponse> => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/closet`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+      },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const error: ErrorResponse = await response.json();
+      throw new Error(error.error || 'Failed to get closet');
+    }
+
+    return await response.json();
+  } catch (error: any) {
+    if (error.name === 'AbortError') {
+      throw new Error('Request timed out. Check your connection.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-  
-  return response.json();
 };
 
-export const compareImages = async (s3Key1: string, s3Key2: string): Promise<CompareResponse> => {
+export const deleteClosetItem = async (s3Key: string, accessToken: string): Promise<void> => {
+  const response = await fetch(`${API_BASE_URL}/closet/${encodeURIComponent(s3Key)}`, {
+    method: 'DELETE',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    const error: ErrorResponse = await response.json();
+    throw new Error(error.error || 'Failed to delete item');
+  }
+};
+
+export const compareImages = async (s3Key1: string, s3Key2: string, accessToken: string): Promise<CompareResponse> => {
   const response = await fetch(`${API_BASE_URL}/compare`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'Authorization': `Bearer ${accessToken}`,
     },
     body: JSON.stringify({
       s3_key_1: s3Key1,
@@ -131,7 +178,7 @@ export interface AuthResponse {
  * ```
  */
 export const verifyGoogleToken = async (idToken: string): Promise<AuthResponse> => {
-  console.log('🔐 Verifying Google token with backend...');
+  console.log('Verifying Google token with backend...');
   
   const response = await fetch(`${API_BASE_URL}/auth/google`, {
     method: 'POST',
@@ -143,12 +190,58 @@ export const verifyGoogleToken = async (idToken: string): Promise<AuthResponse> 
 
   if (!response.ok) {
     const error: ErrorResponse = await response.json();
-    console.error('❌ Token verification failed:', error);
+    console.error('Token verification failed:', error);
     throw new Error(error.error || 'Authentication failed');
   }
 
   const result = await response.json();
-  console.log('✅ Authentication successful:', result.user.email);
+  console.log('Authentication successful:', result.user.email);
   return result;
 };
 
+/**
+ * Verify Apple identity token with backend and create/login user
+ * 
+ * @param identityToken - The identity token from Apple Sign-In
+ * @param userInfo - Optional user info from Apple (only on first sign-in)
+ * @returns User data and session token
+ * 
+ * @example
+ * ```ts
+ * const { identityToken, userInfo } = useAppleAuth();
+ * 
+ * if (identityToken) {
+ *   const { user, accessToken } = await verifyAppleToken(identityToken, userInfo);
+ *   // Store accessToken for authenticated requests
+ *   // Navigate to home screen
+ * }
+ * ```
+ */
+export const verifyAppleToken = async (
+  identityToken: string,
+  userInfo?: { email?: string | null; fullName?: any } | null
+): Promise<AuthResponse> => {
+  console.log('Verifying Apple token with backend...');
+  
+  const response = await fetch(`${API_BASE_URL}/auth/apple`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ 
+      identity_token: identityToken,
+      email: userInfo?.email,
+      full_name: userInfo?.fullName,
+    }),
+  });
+
+  if (!response.ok) {
+    const error: ErrorResponse = await response.json();
+    console.error('Apple token verification failed:', error);
+    throw new Error(error.error || 'Authentication failed');
+  }
+
+  const result = await response.json();
+  console.log('Apple authentication successful:', result.user.email);
+  return result;
+};

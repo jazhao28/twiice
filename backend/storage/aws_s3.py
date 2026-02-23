@@ -1,4 +1,5 @@
 import boto3
+from botocore.config import Config
 from PIL import Image
 from io import BytesIO
 import os
@@ -6,7 +7,7 @@ import logging
 import json
 from botocore.exceptions import ClientError
 
-IMAGE_RESOLUTION = (512, 512) # Change this?
+IMAGE_RESOLUTION = (1024, 1024)
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -16,15 +17,14 @@ logger = logging.getLogger(__name__)
 # Bucket Directory Path is /users/{user_id}/images
 BUCKET_NAME = os.getenv('AWS_BUCKET_NAME', 'overconsumption-app-dev')
 REGION = os.getenv('AWS_REGION', 'us-west-1')
-# For now, hardcoding test_user until auth is implemented
-CURRENT_USER_ID = "test_user"
 
 # Initialize S3 client
 s3 = boto3.client(
     's3',
     region_name=REGION,
     aws_access_key_id=os.getenv('AWS_ACCESS_KEY_ID'),
-    aws_secret_access_key=os.getenv('AWS_SECRET_ACCESS_KEY')
+    aws_secret_access_key=os.getenv('AWS_SECRET_ACCESS_KEY'),
+    config=Config(connect_timeout=5, read_timeout=10, retries={'max_attempts': 1})
 )
 
 

@@ -1,17 +1,168 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator, StyleSheet, RefreshControl, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { uploadImage } from '../services/api';
+import { uploadImage, getCloset, deleteClosetItem, compareImages, ClosetItem } from '../services/api';
+import { getAccessToken } from '../utils/authStorage';
+import CompareResults from '../components/CompareResults';
 
 interface ClosetProps {
   user: { email: string; name: string } | null;
+  accessToken: string;
   onLogout: () => void;
 }
 
-export default function Closet({ user, onLogout }: ClosetProps) {
-  const [items, setItems] = useState<string[]>([]);
+interface SimilarItem {
+  filename: string;
+  s3_key: string;
+  url: string;
+  similarity: number;
+}
+
+export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
+  const [items, setItems] = useState<ClosetItem[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<ClosetItem | null>(null);
+  const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
+
+  // Load closet items on mount
+  useEffect(() => {
+    setLoading(true);
+    loadCloset();
+  }, []);
+
+  const loadCloset = async () => {
+    setLoadError(null);
+    try {
+      const token = accessToken || await getAccessToken();
+      if (!token) return;
+      
+      const response = await getCloset(token);
+      setItems(response.items);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to load closet';
+      console.error('Failed to load closet:', error);
+      setLoadError(message);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadCloset();
+  };
+
+  const handleCompareItem = async (item: ClosetItem) => {
+    setSelectedItem(item);
+    setComparing(true);
+    setSimilarItems([]);
+    
+    try {
+      const token = accessToken || await getAccessToken();
+      if (!token) return;
+      
+      const similar: SimilarItem[] = [];
+      
+      // Compare against all other closet items
+      for (const otherItem of items) {
+        // Skip comparing with itself
+        if (otherItem.s3_key === item.s3_key) continue;
+        
+        try {
+          const result = await compareImages(item.s3_key, otherItem.s3_key, token);
+          
+          // Only show items with >70% similarity
+          if (result.similarity > 0.7) {
+            similar.push({
+              filename: otherItem.filename,
+              s3_key: otherItem.s3_key,
+              url: otherItem.url,
+              similarity: result.similarity
+            });
+          }
+        } catch (error) {
+          console.error(`Failed to compare with ${otherItem.filename}:`, error);
+        }
+      }
+      
+      // Sort by similarity (highest first)
+      similar.sort((a, b) => b.similarity - a.similarity);
+      setSimilarItems(similar);
+      setShowResults(true);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to compare item');
+      console.error('Comparison failed:', error);
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  const closeResults = () => {
+    setShowResults(false);
+    setSelectedItem(null);
+    setSimilarItems([]);
+  };
+
+  const handleDeleteFromResults = () => {
+    if (!selectedItem) return;
+    
+    Alert.alert(
+      'Delete Item',
+      'Remove this item from your closet?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = accessToken || await getAccessToken();
+              if (!token) return;
+              
+              await deleteClosetItem(selectedItem.s3_key, token);
+              setItems(items.filter(item => item.s3_key !== selectedItem.s3_key));
+              closeResults();
+              Alert.alert('Success', 'Item deleted from your closet');
+            } catch (error) {
+              Alert.alert('Error', 'Failed to delete item');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleDeleteItem = async (s3Key: string) => {
+    Alert.alert(
+      'Delete Item',
+      'Remove this item from your closet?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = accessToken || await getAccessToken();
+              if (!token) return;
+              
+              await deleteClosetItem(s3Key, token);
+              setItems(items.filter(item => item.s3_key !== s3Key));
+            } catch (error) {
+              Alert.alert('Error', 'Failed to delete item');
+            }
+          }
+        }
+      ]
+    );
+  };
 
   const addItem = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -25,7 +176,7 @@ export default function Closet({ user, onLogout }: ClosetProps) {
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.8,
+      quality: 1.0,
     });
 
     if (!result.canceled && result.assets && result.assets[0]) {
@@ -34,10 +185,18 @@ export default function Closet({ user, onLogout }: ClosetProps) {
       // Upload to backend
       setUploading(true);
       try {
-        const response = await uploadImage(imageUri);
+        const token = accessToken || await getAccessToken();
+        if (!token) {
+          Alert.alert('Error', 'Not authenticated');
+          return;
+        }
+        
+        const response = await uploadImage(imageUri, token);
         console.log('Closet item uploaded:', response);
-        // Add to local state after successful upload
-        setItems([...items, imageUri]);
+        
+        // Reload closet to get updated list
+        await loadCloset();
+        
         Alert.alert('Success', 'Item added to your closet!');
       } catch (error) {
         Alert.alert('Upload Failed', error instanceof Error ? error.message : 'Please try again');
@@ -47,6 +206,30 @@ export default function Closet({ user, onLogout }: ClosetProps) {
     }
   };
 
+  if (loading) {
+    return (
+      <View style={[styles.container, styles.loadingState]}>
+        <ActivityIndicator size="large" color="#10b981" />
+        <Text style={styles.loadingText}>Loading your closet</Text>
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View style={[styles.container, styles.loadingState]}>
+        <Text style={styles.emptyTitle}>Couldn't load closet</Text>
+        <Text style={styles.emptySubtitle}>{loadError}</Text>
+        <TouchableOpacity
+          style={[styles.fab, { marginTop: 24, width: 'auto', paddingHorizontal: 24, borderRadius: 12, height: 48 }]}
+          onPress={() => { setLoading(true); loadCloset(); }}
+        >
+          <Text style={[styles.fabIcon, { fontSize: 16, lineHeight: 20 }]}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <SafeAreaView edges={['top']}>
@@ -55,8 +238,10 @@ export default function Closet({ user, onLogout }: ClosetProps) {
           <View style={styles.headerTop}>
             <View style={styles.titleContainer}>
               <Text style={styles.title}>My Closet</Text>
-              {user && (
-                <Text style={styles.userEmail}>{user.email}</Text>
+              {items.length > 0 && (
+                <Text style={styles.itemCount}>
+                  {items.length} {items.length === 1 ? 'item' : 'items'}
+                </Text>
               )}
             </View>
             <TouchableOpacity
@@ -67,29 +252,37 @@ export default function Closet({ user, onLogout }: ClosetProps) {
               <Text style={styles.logoutText}>Sign Out</Text>
             </TouchableOpacity>
           </View>
-          <Text style={styles.subtitle}>
-            {items.length} {items.length === 1 ? 'item' : 'items'}
-          </Text>
         </View>
 
-        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+        <ScrollView 
+          style={styles.scrollView} 
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10b981" />
+          }
+        >
           {items.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyTitle}>
-                Start Building Your Closet
+                Your Closet is Empty
               </Text>
               <Text style={styles.emptySubtitle}>
-                Add items you own to compare when shopping
+                Tap the + button below to add your first item
               </Text>
             </View>
           ) : (
             <View style={styles.grid}>
-              {items.map((uri, index) => (
-                <View key={index} style={styles.gridItem}>
+              {items.map((item, index) => (
+                <TouchableOpacity 
+                  key={item.s3_key} 
+                  style={styles.gridItem}
+                  onLongPress={() => handleDeleteItem(item.s3_key)}
+                  activeOpacity={0.8}
+                >
                   <View style={styles.itemCard}>
-                    <Image source={{ uri }} style={styles.itemImage} resizeMode="cover" />
+                    <Image source={{ uri: item.url }} style={styles.itemImage} resizeMode="cover" />
                   </View>
-                </View>
+                </TouchableOpacity>
               ))}
             </View>
           )}
@@ -112,6 +305,34 @@ export default function Closet({ user, onLogout }: ClosetProps) {
         </View>
         </View>
       </SafeAreaView>
+
+      {/* Comparing Overlay */}
+      {comparing && (
+        <View style={styles.comparingOverlay}>
+          <View style={styles.comparingContent}>
+            <ActivityIndicator size="large" color="#10b981" />
+            <Text style={styles.comparingText}>Comparing</Text>
+            <Text style={styles.comparingSubtext}>Finding similar items</Text>
+          </View>
+        </View>
+      )}
+
+      {/* Results Modal */}
+      <Modal
+        visible={showResults}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={closeResults}
+      >
+        {selectedItem && (
+          <CompareResults
+            selectedImageUrl={selectedItem.url}
+            similarItems={similarItems}
+            onClose={closeResults}
+            onDelete={handleDeleteFromResults}
+          />
+        )}
+      </Modal>
     </View>
   );
 }
@@ -119,91 +340,106 @@ export default function Closet({ user, onLogout }: ClosetProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#112e19',
+    backgroundColor: '#ffffff',
+  },
+  loadingState: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 20,
+    fontSize: 17,
+    color: '#9ca3af',
+    fontFamily: 'Ubuntu-Medium',
   },
   innerContainer: {
     minHeight: '100%',
   },
   header: {
     paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 16,
+    paddingTop: 20,
+    paddingBottom: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
   },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 8,
+    marginBottom: 12,
   },
   titleContainer: {
     flex: 1,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 4,
+    fontSize: 36,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    marginBottom: 6,
+    letterSpacing: -0.5,
   },
-  userEmail: {
-    fontSize: 14,
+  itemCount: {
+    fontSize: 15,
     color: '#6b7280',
-    marginBottom: 4,
+    fontFamily: 'Ubuntu-Medium',
   },
   logoutButton: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: '#1a4024',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#58cc02',
+    paddingVertical: 10,
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#10b981',
   },
   logoutText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#58cc02',
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#9ca3af',
-    marginBottom: 20,
+    fontSize: 13,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#10b981',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 24,
-    paddingBottom: 100,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 140,
   },
   emptyState: {
-    paddingVertical: 64,
+    flex: 1,
+    paddingVertical: 120,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 4,
+    fontSize: 22,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    marginBottom: 12,
   },
   emptySubtitle: {
-    fontSize: 14,
-    color: '#9ca3af',
+    fontSize: 16,
+    fontFamily: 'Ubuntu-Regular',
+    color: '#6b7280',
     textAlign: 'center',
-    paddingHorizontal: 32,
+    paddingHorizontal: 48,
+    lineHeight: 24,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginHorizontal: -6,
+    marginHorizontal: -8,
   },
   gridItem: {
     width: '50%',
-    padding: 6,
+    padding: 8,
   },
   itemCard: {
     aspectRatio: 1,
-    borderRadius: 16,
+    borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: '#1a4024',
+    backgroundColor: '#f3f4f6',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
   },
   itemImage: {
     width: '100%',
@@ -211,31 +447,52 @@ const styles = StyleSheet.create({
   },
   fabContainer: {
     position: 'absolute',
-    bottom: 100,
+    bottom: 180,
     left: 0,
     right: 0,
     alignItems: 'center',
   },
   fab: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#58cc02',
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#10b981',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
   },
   fabDisabled: {
-    backgroundColor: '#9ca3af',
+    backgroundColor: '#d1d5db',
   },
   fabIcon: {
-    fontSize: 40,
-    color: '#fff',
+    fontSize: 36,
+    color: '#ffffff',
     fontWeight: '300',
+    lineHeight: 36,
+  },
+  comparingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  comparingContent: {
+    alignItems: 'center',
+  },
+  comparingText: {
+    fontSize: 22,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    marginTop: 20,
+  },
+  comparingSubtext: {
+    fontSize: 16,
+    fontFamily: 'Ubuntu-Regular',
+    color: '#6b7280',
+    marginTop: 10,
   },
 });
 
