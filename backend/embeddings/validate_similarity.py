@@ -1,13 +1,10 @@
 from __future__ import annotations
 from pathlib import Path
 import numpy as np
-from backend.embeddings.extractor import get_embedding, MODEL_ID, EMBED_DIM
+from backend.embeddings.extractor import get_embedding, get_text_embedding, MODEL_ID, EMBED_DIM
+from backend.embeddings.contract import cosine_sim
 
 EXTS = {".jpg", ".jpeg", ".png", ".webp"}
-
-def cosine_sim(a: np.ndarray, b: np.ndarray) -> float:
-    # We can use this since we L2-normalized the embeddings
-    return float(np.dot(a, b))
 
 def main() -> None:
     img_dir = Path("backend/uploads")
@@ -48,6 +45,27 @@ def main() -> None:
     print(f"cosine(A,B) = {sAB:.4f}")
     print(f"cosine(A,C) = {sAC:.4f}")
     print(f"cosine(A,D) = {sAD:.4f}")
+    print()
+
+    # Text to Image retrieval demo
+    print("Text to Image Retrieval Demo")
+    query = "white sweatpants"
+    
+    # Numerical meaning of the query
+    q = get_text_embedding(query)
+
+    scored = []
+    for p in files:
+        e = get_embedding(p.read_bytes()) # Convert to CLIP
+        score = cosine_sim(q, e)
+        scored.append((score, p.name))
+
+    # Print best matches
+    scored.sort(reverse=True, key=lambda x: x[0])
+    print(f'Query: "{query}"')
+    print("Top matches:")
+    for score, name in scored[:5]:
+        print(f" {score:.4f}  {name}")
     print()
 
 if __name__ == "__main__":

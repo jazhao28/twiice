@@ -12,10 +12,10 @@ EMBED_DIM = 512
 _model = None
 _preprocess = None
 _device = None
-
+_tokenizer = None
 
 def _init() -> None:
-    global _model, _preprocess, _device
+    global _model, _preprocess, _device, _tokenizer
     if _model is not None:
         return
 
@@ -28,6 +28,9 @@ def _init() -> None:
         MODEL_NAME, pretrained=PRETRAINED
     )
     model.eval().to(_device)
+
+    # tokenizer for text embeddings
+    _tokenizer = open_clip.get_tokenizer(MODEL_NAME)
 
     # Just in case to check if the output dim is what we expect
     try:
@@ -66,4 +69,27 @@ def get_embedding(image_bytes: bytes) -> np.ndarray:
 
     emb = feats.detach().cpu().float().numpy().astype(np.float32)
     emb = emb / (np.linalg.norm(emb) + 1e-12)  # L2 normalize to unit length
+    return emb
+
+def get_text_embedding(text: str) -> np.ndarray:
+    import torch
+
+    if not isinstance(text, str):
+        raise TypeError("Text must be a string.")
+    text = text.strip()
+    if not text:
+        raise ValueError("Text cannot be empty.")
+
+    _init()
+
+    # Tokenize the input for CLIP, moves to CPU/GPU
+    tokens = _tokenizer([text]).to(_device)
+
+    # Disable Gradient, inference only
+    with torch.no_grad():
+        feats = _model.encode_text(tokens).squeeze(0)
+
+    # Convert numpy float32 and L2 normalize
+    emb = feats.detach().cpu().float().numpy().astype(np.float32)
+    emb = emb / (np.linalg.norm(emb) + 1e-12)
     return emb
