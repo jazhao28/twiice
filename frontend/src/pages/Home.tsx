@@ -52,7 +52,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
   const launchCamera = async () => {
     const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
-    
+
     if (permissionResult.granted === false) {
       Alert.alert('Permission Required', 'Camera access is needed to take photos');
       return;
@@ -71,7 +71,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
   const launchLibrary = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
+
     if (permissionResult.granted === false) {
       Alert.alert('Permission Required', 'Camera roll access is needed');
       return;
@@ -93,20 +93,20 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     setSelectedImage(imageUri);
     setErrorMessage(null);
     setSimilarItems([]);
-    
+
     // Step 1: Upload to backend
     setFlowState('uploading');
     try {
-      const uploadResponse = await uploadImage(imageUri, accessToken);
+      const uploadResponse = await uploadImage(imageUri, accessToken, false); // temp scan — don't save to closet
       setUploadedS3Key(uploadResponse.s3_key);
       console.log('✓ Upload successful:', uploadResponse.s3_key);
-      
+
       // Step 2: Compare against closet items
       setFlowState('comparing');
       try {
         const closetResponse = await getCloset(accessToken);
         const closetItems = closetResponse.items || [];
-        
+
         if (closetItems.length === 0) {
           console.log('No items in closet to compare');
           setSimilarItems([]);
@@ -116,24 +116,24 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
         setComparingProgress({ current: 0, total: closetItems.length });
         const similar: SimilarItem[] = [];
-        
+
         // Compare against each closet item
         for (let i = 0; i < closetItems.length; i++) {
           const item = closetItems[i];
           setComparingProgress({ current: i + 1, total: closetItems.length });
-          
+
           try {
             // Don't compare with itself
             if (item.s3_key === uploadResponse.s3_key) {
               continue;
             }
-            
+
             const compareResult = await compareImages(uploadResponse.s3_key, item.s3_key, accessToken);
             console.log(`Comparison ${i + 1}/${closetItems.length}:`, {
               item: item.filename,
               similarity: compareResult.similarity
             });
-            
+
             // Only show items with >70% similarity
             if (compareResult.similarity > 0.7) {
               similar.push({
@@ -148,11 +148,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             // Continue with next item even if one fails
           }
         }
-        
+
         // Sort by similarity (highest first)
         similar.sort((a, b) => b.similarity - a.similarity);
         setSimilarItems(similar);
-        
+
         // Delete the scanned item from closet (since it was only uploaded for comparison)
         try {
           await deleteClosetItem(uploadResponse.s3_key, accessToken);
@@ -160,15 +160,15 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         } catch (deleteError) {
           console.error('Failed to delete temporary item:', deleteError);
         }
-        
+
         setFlowState('results');
-        
+
       } catch (compareError) {
         console.error('Comparison failed:', compareError);
         setErrorMessage('Could not compare with closet items');
         setFlowState('error');
       }
-      
+
     } catch (error) {
       console.error('Upload failed:', error);
       setErrorMessage(error instanceof Error ? error.message : 'Upload failed');
@@ -181,20 +181,20 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     setSelectedImage(imageUri);
     setErrorMessage(null);
     setSimilarItems([]);
-    
+
     // Step 1: Upload to backend
     setFlowState('uploading');
     try {
       const uploadResponse = await uploadImage(imageUri, accessToken);
       setUploadedS3Key(uploadResponse.s3_key);
       console.log('✓ Upload successful:', uploadResponse.s3_key);
-      
+
       // Step 2: Compare against closet items
       setFlowState('comparing');
       try {
         const closetResponse = await getCloset(accessToken);
         const closetItems = closetResponse.items || [];
-        
+
         if (closetItems.length === 0) {
           console.log('No items in closet to compare');
           setSimilarItems([]);
@@ -204,24 +204,24 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
         setComparingProgress({ current: 0, total: closetItems.length });
         const similar: SimilarItem[] = [];
-        
+
         // Compare against each closet item
         for (let i = 0; i < closetItems.length; i++) {
           const item = closetItems[i];
           setComparingProgress({ current: i + 1, total: closetItems.length });
-          
+
           try {
             // Don't compare with itself
             if (item.s3_key === uploadResponse.s3_key) {
               continue;
             }
-            
+
             const compareResult = await compareImages(uploadResponse.s3_key, item.s3_key, accessToken);
             console.log(`Comparison ${i + 1}/${closetItems.length}:`, {
               item: item.filename,
               similarity: compareResult.similarity
             });
-            
+
             // Only show items with >70% similarity
             if (compareResult.similarity > 0.7) {
               similar.push({
@@ -236,18 +236,18 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             // Continue with next item even if one fails
           }
         }
-        
+
         // Sort by similarity (highest first)
         similar.sort((a, b) => b.similarity - a.similarity);
         setSimilarItems(similar);
         setFlowState('results');
-        
+
       } catch (compareError) {
         console.error('Comparison failed:', compareError);
         setErrorMessage('Could not compare with closet items');
         setFlowState('error');
       }
-      
+
     } catch (error) {
       console.error('Upload failed:', error);
       setErrorMessage(error instanceof Error ? error.message : 'Upload failed');
@@ -307,11 +307,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             </Text>
             {comparingProgress.total > 0 && (
               <View style={styles.progressBar}>
-                <View 
+                <View
                   style={[
-                    styles.progressFill, 
+                    styles.progressFill,
                     { width: `${(comparingProgress.current / comparingProgress.total) * 100}%` }
-                  ]} 
+                  ]}
                 />
               </View>
             )}
@@ -354,13 +354,13 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
               <View style={styles.imagePreview}>
                 <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
               </View>
-              
+
               <Text style={styles.resultTitle}>
                 {similarItems.length > 0 ? 'Similar Items Found' : 'No Matches'}
               </Text>
               <Text style={styles.resultSubtitle}>
-                {similarItems.length > 0 
-                  ? `${similarItems.length} item${similarItems.length > 1 ? 's' : ''} in your closet` 
+                {similarItems.length > 0
+                  ? `${similarItems.length} item${similarItems.length > 1 ? 's' : ''} in your closet`
                   : "You're good to buy this item"}
               </Text>
             </View>
@@ -374,9 +374,9 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                     <View key={index} style={styles.similarItemCard}>
                       <View style={styles.similarItemImage}>
                         {item.url ? (
-                          <Image 
-                            source={{ uri: item.url }} 
-                            style={styles.image} 
+                          <Image
+                            source={{ uri: item.url }}
+                            style={styles.image}
                             resizeMode="cover"
                             onError={() => console.log('Image failed to load:', item.url)}
                           />
@@ -417,7 +417,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           <View style={styles.mainScreenContent}>
             <Text style={styles.mainTitle}>Compare Before Buying</Text>
             <Text style={styles.mainSubtitle}>See if you already own something similar</Text>
-            
+
             <View style={styles.buttonContainer}>
               <Button title="SCAN ITEMS" onPress={pickImage} />
             </View>

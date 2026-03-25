@@ -22,6 +22,8 @@ export interface ClosetItem {
   filename: string;
   uploaded_at: string;
   url: string;
+  category?: string;
+  name?: string;
 }
 
 export interface ClosetResponse {
@@ -29,19 +31,19 @@ export interface ClosetResponse {
   count: number;
 }
 
-export const uploadImage = async (uri: string, accessToken: string): Promise<UploadResponse> => {
+export const uploadImage = async (uri: string, accessToken: string, saveToCloset: boolean = true, category: string = 'Clothing', name?: string): Promise<UploadResponse> => {
   console.log('Uploading image to:', `${API_BASE_URL}/upload`);
   console.log('Image URI:', uri);
-  
+
   const formData = new FormData();
-  
+
   // Extract filename from URI
   const filename = uri.split('/').pop() || 'image.jpg';
-  
+
   // Determine MIME type from extension
   const extension = filename.split('.').pop()?.toLowerCase();
   const mimeType = extension === 'png' ? 'image/png' : 'image/jpeg';
-  
+
   // Create file object for React Native FormData
   // @ts-ignore - React Native's FormData accepts this format
   formData.append('file', {
@@ -49,6 +51,9 @@ export const uploadImage = async (uri: string, accessToken: string): Promise<Upl
     type: mimeType,
     name: filename,
   });
+  formData.append('save_to_closet', saveToCloset ? 'true' : 'false');
+  formData.append('category', category);
+  if (name) formData.append('name', name);
 
   try {
     const response = await fetch(`${API_BASE_URL}/upload`, {
@@ -179,7 +184,7 @@ export interface AuthResponse {
  */
 export const verifyGoogleToken = async (idToken: string): Promise<AuthResponse> => {
   console.log('Verifying Google token with backend...');
-  
+
   const response = await fetch(`${API_BASE_URL}/auth/google`, {
     method: 'POST',
     headers: {
@@ -222,13 +227,13 @@ export const verifyAppleToken = async (
   userInfo?: { email?: string | null; fullName?: any } | null
 ): Promise<AuthResponse> => {
   console.log('Verifying Apple token with backend...');
-  
+
   const response = await fetch(`${API_BASE_URL}/auth/apple`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ 
+    body: JSON.stringify({
       identity_token: identityToken,
       email: userInfo?.email,
       full_name: userInfo?.fullName,

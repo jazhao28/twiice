@@ -5,9 +5,15 @@ from io import BytesIO
 import os
 import logging
 import json
+from pathlib import Path
+from datetime import datetime, timezone
 from botocore.exceptions import ClientError
+from dotenv import load_dotenv
 
-IMAGE_RESOLUTION = (1024, 1024)
+# Load .env from the backend root, regardless of where the process is started
+load_dotenv(Path(__file__).parent.parent / '.env')
+
+MAX_IMAGE_SIZE = (1600, 1600)  # max dimensions — aspect ratio is preserved
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -18,20 +24,26 @@ logger = logging.getLogger(__name__)
 BUCKET_NAME = os.getenv('AWS_BUCKET_NAME', 'overconsumption-app-dev')
 REGION = os.getenv('AWS_REGION', 'us-west-1')
 
-# Initialize S3 client
-s3 = boto3.client(
-    's3',
-    region_name=REGION,
-    aws_access_key_id=os.getenv('AWS_ACCESS_KEY_ID'),
-    aws_secret_access_key=os.getenv('AWS_SECRET_ACCESS_KEY'),
-    config=Config(connect_timeout=5, read_timeout=10, retries={'max_attempts': 1})
-)
+# Lazy S3 client — created on first use so that load_dotenv() runs first
+_s3_client = None
+
+def get_s3_client():
+    global _s3_client
+    if _s3_client is None:
+        _s3_client = boto3.client(
+            's3',
+            region_name=os.getenv('AWS_REGION', 'us-west-1'),
+            aws_access_key_id=os.getenv('AWS_ACCESS_KEY_ID'),
+            aws_secret_access_key=os.getenv('AWS_SECRET_ACCESS_KEY'),
+            config=Config(connect_timeout=5, read_timeout=10, retries={'max_attempts': 1})
+        )
+    return _s3_client
 
 
 def get_presigned_url(s3_key, expires_in=3600):
     """Generate a temporary URL for an image."""
     try:
-        return s3.generate_presigned_url(
+        return get_s3_client().generate_presigned_url(
             'get_object',
             Params={'Bucket': BUCKET_NAME, 'Key': s3_key},
             ExpiresIn=expires_in
@@ -40,41 +52,42 @@ def get_presigned_url(s3_key, expires_in=3600):
         print(f"Error during image URL retrieval: {e}")
         return None
 
-def update_user_metadata(user_id, image_id):
-    print(f"DEBUG: Starting metadata update for {user_id}...") # Check if function starts
+def update_user_metadata(user_id, image_id, category='Clothing', name=None):
     metadata_key = f"users/{user_id}/metadata.json"
-    
+    s3 = get_s3_client()
+
     try:
         response = s3.get_object(Bucket=BUCKET_NAME, Key=metadata_key)
         metadata = json.loads(response['Body'].read().decode('utf-8'))
-        print("DEBUG: Existing metadata found and loaded.")
     except ClientError as e:
         if e.response['Error']['Code'] == 'NoSuchKey':
-            print("DEBUG: No metadata found. Creating new dictionary.")
             metadata = {"user_id": user_id, "images": []}
         else:
-            print(f"DEBUG: S3 ClientError: {e}")
             raise e
 
-    metadata["images"].append({
+    entry = {
         "image_id": image_id,
-        "s3_key": f"users/{user_id}/images/{image_id}.jpg"
-    })
+        "s3_key": f"users/{user_id}/images/{image_id}.jpg",
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "category": category,
+    }
+    if name:
+        entry["name"] = name
+    metadata["images"].append(entry)
 
-    print(f"DEBUG: Attempting to upload JSON to {metadata_key}")
     s3.put_object(
         Bucket=BUCKET_NAME,
         Key=metadata_key,
         Body=json.dumps(metadata),
         ContentType='application/json'
     )
-    print("DEBUG: Metadata upload complete!")
 
-def upload_image(image_file, user_id = CURRENT_USER_ID, image_id = None):
+def upload_image(image_file, user_id=None, image_id=None, save_to_closet=True, category='Clothing', name=None):
     """
     1. Resizes the image to the standard resolution.
     2. Uploads the processed image to AWS S3.
-    3. Returns the S3 key (pointer).
+    3. Optionally saves to the user's closet metadata (save_to_closet=True).
+    4. Returns the S3 key (pointer).
     """
     try:
         # 1. Image Preprocessing (Resize)
@@ -84,25 +97,27 @@ def upload_image(image_file, user_id = CURRENT_USER_ID, image_id = None):
         # Because verify() closes the handle, we seek(0) and open again
         image_file.seek(0)
         img = Image.open(image_file)
-        img = img.resize(IMAGE_RESOLUTION)
+        img = img.convert('RGB')  # ensure no alpha channel issues with JPEG
+        img.thumbnail(MAX_IMAGE_SIZE, Image.LANCZOS)  # preserves aspect ratio
         
         # Save processed image to a buffer
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format='JPEG', quality=92, optimize=True)
         buffer.seek(0)
         
         # 3. ENFORCE ASSIGNMENT PATH
         s3_key = f"users/{user_id}/images/{image_id}.jpg"
 
-        s3.upload_fileobj(
+        get_s3_client().upload_fileobj(
             buffer,
             BUCKET_NAME,
             s3_key,
             ExtraArgs={'ContentType': 'image/jpeg'}
         )
         
-        # 4. Update the User's Metadata JSON
-        update_user_metadata(user_id, image_id)
+        # 4. Update the User's Metadata JSON (only if saving to closet)
+        if save_to_closet:
+            update_user_metadata(user_id, image_id, category=category, name=name)
 
         return s3_key
     except Exception as e:
@@ -111,25 +126,28 @@ def upload_image(image_file, user_id = CURRENT_USER_ID, image_id = None):
 
 def download_image(s3_key):
     """Download image from S3 and return bytes."""
-    response = s3.get_object(Bucket=BUCKET_NAME, Key=s3_key)
+    response = get_s3_client().get_object(Bucket=BUCKET_NAME, Key=s3_key)
     return response['Body'].read()
 
 def list_user_images(user_id):
     """List all images for a user by reading the metadata.json file."""
     metadata_key = f"users/{user_id}/metadata.json"
+    s3 = get_s3_client()
     
     try:
         response = s3.get_object(Bucket=BUCKET_NAME, Key=metadata_key)
         metadata = json.loads(response['Body'].read().decode('utf-8'))
         
         images = metadata.get("images", [])
-        
-        # Add the presigned URLs so the frontend can actually see the images
+
+        # Add presigned URLs and ensure all fields are present
         for img in images:
             img['url'] = get_presigned_url(img['s3_key'])
-            # Ensure filename is present if your UI expects it
             img['filename'] = os.path.basename(img['s3_key'])
-            
+            img.setdefault('category', 'Clothing')
+            img.setdefault('uploaded_at', None)
+            img.setdefault('name', None)
+
         return images
         
     except ClientError as e:
@@ -145,6 +163,7 @@ def delete_image(user_id, image_id):
     """
     s3_key = f"users/{user_id}/images/{image_id}.jpg"
     metadata_key = f"users/{user_id}/metadata.json"
+    s3 = get_s3_client()
 
     try:
         # 1. Delete physical image

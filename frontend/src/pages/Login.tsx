@@ -71,7 +71,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     <View style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.brandingArea}>
-          <Text style={styles.title}>ClosetLens</Text>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>ClosetLens</Text>
           <Text style={styles.subtitle}>Your smart wardrobe assistant.</Text>
         </View>
 
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   title: {
-    fontSize: 68,
+    fontSize: 64,
     fontFamily: 'Ubuntu-Bold',
     color: '#111827',
     marginBottom: 16,

@@ -39,14 +39,20 @@ def upload(current_user):
     if not allowed_file(file.filename):
         return jsonify({"error": "File type not allowed"}), 400
 
+    # Whether to permanently save to the user's closet (default: true)
+    # Pass save_to_closet=false for temporary scan uploads (Home screen)
+    save_to_closet = request.form.get('save_to_closet', 'true').lower() != 'false'
+    category = request.form.get('category', 'Clothing')
+    name = request.form.get('name') or None
+
     # Save file
     try:
-        from backend.storage.aws_s3 import upload_image
+        from storage.aws_s3 import upload_image
         # Generate a unique image_id
         image_id = uuid.uuid4().hex
         
-        # 3. Pass user_id and image_id to your S3 service
-        s3_key = upload_image(file, user_id, image_id)
+        # Pass user_id and image_id to S3 service
+        s3_key = upload_image(file, user_id, image_id, save_to_closet=save_to_closet, category=category, name=name)
 
         if not s3_key:
             return jsonify({"error": "S3 upload failed. Check server logs."}), 500
@@ -122,7 +128,7 @@ def list_files(current_user):
         return jsonify({"error": "user_id is required"}), 400
     
     try:
-        from backend.storage.aws_s3 import list_user_images
+        from storage.aws_s3 import list_user_images
         files = list_user_images(user_id) 
         
         return jsonify({
@@ -132,6 +138,67 @@ def list_files(current_user):
         
     except Exception as e:
         return jsonify({"error": f"Failed to list files: {str(e)}"}), 500
+
+
+@image_bp.route("/closet", methods=["GET"])
+@require_auth
+def get_closet(current_user):
+    """
+    GET /closet
+    Returns the authenticated user's closet items in the format:
+    { items: [{ s3_key, filename, uploaded_at, url }], count: N }
+    """
+    user_id = current_user["user_id"]
+
+    try:
+        from storage.aws_s3 import list_user_images
+        images = list_user_images(user_id)
+
+        return jsonify({
+            "items": images,
+            "count": len(images)
+        }), 200
+
+    except Exception as e:
+        logger.error(f"Error fetching closet for user {user_id}: {str(e)}")
+        return jsonify({"error": f"Failed to load closet: {str(e)}"}), 500
+
+
+@image_bp.route("/closet/<path:s3_key>", methods=["DELETE"])
+@require_auth
+def delete_closet_item(current_user, s3_key):
+    """
+    DELETE /closet/<s3_key>
+    Deletes a specific item from the user's closet by its S3 key.
+    """
+    user_id = current_user["user_id"]
+
+    # Ownership check: key must belong to this user
+    user_prefix = f"users/{user_id}/images/"
+    if not s3_key.startswith(user_prefix):
+        return jsonify({"error": "Access denied. You can only delete your own images."}), 403
+
+    try:
+        from storage.aws_s3 import delete_image
+        from ..services.similarity_service import remove_from_ann_index
+
+        import os as _os
+        # Extract image_id: strip directory and extension (e.g. "users/.../images/abc123.jpg" -> "abc123")
+        filename = s3_key.split("/")[-1]
+        image_id = _os.path.splitext(filename)[0]
+
+        success = delete_image(user_id, image_id)
+
+        if success:
+            remove_from_ann_index(image_id)
+            logger.info(f"User {user_id} deleted closet item: {s3_key}")
+            return jsonify({"message": "Item deleted successfully"}), 200
+        else:
+            return jsonify({"error": "Delete failed"}), 500
+
+    except Exception as e:
+        logger.error(f"Error deleting closet item {s3_key}: {str(e)}")
+        return jsonify({"error": str(e)}), 500
 
 @image_bp.route("/delete/<image_id>", methods=["DELETE"])
 @require_auth
@@ -143,7 +210,7 @@ def delete(current_user, image_id):
     user_id = current_user["user_id"]
     
     try:
-        from backend.storage.aws_s3 import delete_image
+        from storage.aws_s3 import delete_image
         from ..services.similarity_service import remove_from_ann_index
         
         # 1. Delete from S3 and Metadata.json
