@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).parent.parent / '.env')
 
 MAX_IMAGE_SIZE = (1600, 1600)  # max dimensions — aspect ratio is preserved
+THUMBNAIL_SIZE = 300           # square thumbnail side length in pixels
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -68,6 +69,7 @@ def update_user_metadata(user_id, image_id, category='Clothing', name=None):
     entry = {
         "image_id": image_id,
         "s3_key": f"users/{user_id}/images/{image_id}.jpg",
+        "thumbnail_key": f"users/{user_id}/thumbnails/{image_id}.jpg",
         "uploaded_at": datetime.now(timezone.utc).isoformat(),
         "category": category,
     }
@@ -141,18 +143,29 @@ def upload_image(image_file, user_id=None, image_id=None, save_to_closet=True, c
         buffer = BytesIO()
         img.save(buffer, format='JPEG', quality=92, optimize=True)
         buffer.seek(0)
-        
-        # 3. ENFORCE ASSIGNMENT PATH
-        s3_key = f"users/{user_id}/images/{image_id}.jpg"
 
+        s3_key = f"users/{user_id}/images/{image_id}.jpg"
         get_s3_client().upload_fileobj(
-            buffer,
-            BUCKET_NAME,
-            s3_key,
+            buffer, BUCKET_NAME, s3_key,
             ExtraArgs={'ContentType': 'image/jpeg'}
         )
-        
-        # 4. Update the User's Metadata JSON (only if saving to closet)
+
+        # Generate and upload square thumbnail
+        thumb = img.copy()
+        w, h = thumb.size
+        min_dim = min(w, h)
+        thumb = thumb.crop(((w - min_dim) // 2, (h - min_dim) // 2,
+                            (w + min_dim) // 2, (h + min_dim) // 2))
+        thumb = thumb.resize((THUMBNAIL_SIZE, THUMBNAIL_SIZE), Image.LANCZOS)
+        thumb_buffer = BytesIO()
+        thumb.save(thumb_buffer, format='JPEG', quality=80, optimize=True)
+        thumb_buffer.seek(0)
+        thumbnail_key = f"users/{user_id}/thumbnails/{image_id}.jpg"
+        get_s3_client().upload_fileobj(
+            thumb_buffer, BUCKET_NAME, thumbnail_key,
+            ExtraArgs={'ContentType': 'image/jpeg'}
+        )
+
         if save_to_closet:
             update_user_metadata(user_id, image_id, category=category, name=name)
 
@@ -184,6 +197,8 @@ def list_user_images(user_id):
             img.setdefault('category', 'Clothing')
             img.setdefault('uploaded_at', None)
             img.setdefault('name', None)
+            thumbnail_key = img.get('thumbnail_key')
+            img['thumbnail_url'] = get_presigned_url(thumbnail_key) if thumbnail_key else None
 
         return images
         

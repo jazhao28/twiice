@@ -15,8 +15,8 @@ import json
 import logging
 from typing import Any, Dict, List
 
-from backend.embeddings.extractor import get_embedding
-from backend.ann.ann_index import PerUserIndexManager
+from embeddings.extractor import get_embedding
+from ann.ann_index import PerUserIndexManager
 
 logger = logging.getLogger(__name__)
 

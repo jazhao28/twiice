@@ -17,7 +17,6 @@ export async function saveAuth(accessToken: string, user: StoredUser): Promise<v
   try {
     await SecureStore.setItemAsync(TOKEN_KEY, accessToken);
     await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
-    console.log('Auth saved securely');
   } catch (error) {
     console.error('Failed to save auth:', error);
     throw error;
@@ -56,7 +55,6 @@ export async function clearAuth(): Promise<void> {
   try {
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     await SecureStore.deleteItemAsync(USER_KEY);
-    console.log('Auth cleared');
   } catch (error) {
     console.error('Failed to clear auth:', error);
   }

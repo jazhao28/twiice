@@ -1,8 +1,8 @@
 from __future__ import annotations
 from pathlib import Path
 import numpy as np
-from backend.embeddings.extractor import get_embedding, get_text_embedding, MODEL_ID, EMBED_DIM
-from backend.embeddings.contract import cosine_sim
+from embeddings.extractor import get_embedding, get_text_embedding, MODEL_ID, EMBED_DIM
+from embeddings.contract import cosine_sim
 
 EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
