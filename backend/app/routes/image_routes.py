@@ -1,43 +1,47 @@
-from flask import Blueprint, request, jsonify
-from ..utils.helpers import allowed_file
-from ..services.storage_service import save_upload, list_uploaded
-from ..services.similarity_service import compute_similarity
-from ..utils.auth import require_auth
-import uuid
-import logging
+"""
+Image routes: /upload, /compare, /list-files, /delete
 
-# Lazy import aws_s3 - don't import at module load time to avoid boto3 slow startup
-# from storage.aws_s3 import upload_image, list_user_images, get_presigned_url
+Every route is @require_auth.
+Every response is clean JSON on success or { "error": "..." } on failure.
+All pipeline operations go through backend.pipeline.process_image.
+All S3 operations go through backend.storage.aws_s3.
+"""
+
+from flask import Blueprint, request, jsonify
+import logging
+import uuid
+
+from ..utils.helpers import allowed_file
+from ..utils.auth import require_auth
 
 logger = logging.getLogger(__name__)
 
-# Create blueprint for image routes to main app
 image_bp = Blueprint("images", __name__)
 
-# Create upload route
+
+# --------------------------------------------------------------------------
+# POST /upload
+# --------------------------------------------------------------------------
+
 @image_bp.route("/upload", methods=["POST"])
 @require_auth
 def upload(current_user):
     """
-    POST /upload
-    Expects: Multi-part form data with 'file'
+    Upload a clothing image.
+    Expects: multipart form-data with 'file'.
+    Flow: validate → S3 upload → index into FAISS → return s3_key.
     """
-    
-    # Get the authenticated user_id
     user_id = current_user["user_id"]
 
-    # Make sure request has file
     if "file" not in request.files:
-        return jsonify({"error": "No file part"}), 400
+        return jsonify({"error": "No file part in request"}), 400
 
     file = request.files["file"]
-    # Make sure file was selected
     if file.filename == "":
-        return jsonify({"error": "No selected file"}), 400
-    
-    # Make validate extension type with our helper
+        return jsonify({"error": "No file selected"}), 400
+
     if not allowed_file(file.filename):
-        return jsonify({"error": "File type not allowed"}), 400
+        return jsonify({"error": "File type not allowed. Use jpg, jpeg, png, or gif"}), 400
 
     # Whether to permanently save to the user's closet (default: true)
     # Pass save_to_closet=false for temporary scan uploads (Home screen)
@@ -60,83 +64,90 @@ def upload(current_user):
         return jsonify({
             "image_id": image_id,
             "user_id": user_id,
-            "s3_key": s3_key
+            "s3_key": s3_key,
         }), 201
 
-    except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        logger.exception("Upload failed for user %s", user_id)
+        return jsonify({"error": f"Upload failed: {str(e)}"}), 500
 
 
-# Create compare route
+# --------------------------------------------------------------------------
+# POST /compare
+# --------------------------------------------------------------------------
+
 @image_bp.route("/compare", methods=["POST"])
 @require_auth
 def compare(current_user):
     """
     POST /compare
-    Expected JSON: { "s3_key_1": "...", "s3_key_2": "..." }
+    Expects JSON: { "s3_key_1": "...", "s3_key_2": "..." }
+    Downloads both images, computes CLIP cosine similarity, returns { similarity, message }.
     """
-
     user_id = current_user["user_id"]
-    data = request.get_json(silent=True) or {}
 
+    data = request.get_json(silent=True) or {}
     s3_key_1 = data.get("s3_key_1")
     s3_key_2 = data.get("s3_key_2")
 
     if not s3_key_1 or not s3_key_2:
         return jsonify({"error": "Both s3_key_1 and s3_key_2 are required"}), 400
 
-    # Ownership Check: Ensure no cross-user access
-    # Both keys MUST start with users/<user_id>/images/
+    # Ownership check: both keys must belong to this user
     user_prefix = f"users/{user_id}/images/"
     if not s3_key_1.startswith(user_prefix) or not s3_key_2.startswith(user_prefix):
-        return jsonify({
-            "error": "Access denied. You can only compare your own images."
-        }), 403
+        return jsonify({"error": "Access denied. You can only compare your own images."}), 403
+
     try:
-        similarity = compute_similarity(s3_key_1, s3_key_2)
+        from storage.aws_s3 import download_image
+        from embeddings.extractor import get_embedding
+        import numpy as np
 
-        return jsonify(
-            {
-                "s3_key_1": s3_key_1,
-                "s3_key_2": s3_key_2,
-                "similarity": similarity,
-                "message": "Comparison successful"
-            }
-        ), 200
+        bytes1 = download_image(s3_key_1)
+        bytes2 = download_image(s3_key_2)
+
+        emb1 = get_embedding(bytes1)
+        emb2 = get_embedding(bytes2)
+
+        # Both embeddings are L2-normalised, so dot product == cosine similarity
+        similarity = float(np.dot(emb1, emb2))
+
+        return jsonify({
+            "s3_key_1": s3_key_1,
+            "s3_key_2": s3_key_2,
+            "similarity": similarity,
+            "message": "Comparison successful",
+        }), 200
+
     except Exception as e:
-        return jsonify({"error": f"Comparison failed: {str(e)}"}), 500
+        logger.exception("Compare failed for user %s", user_id)
+        return jsonify({"error": f"Compare failed: {str(e)}"}), 500
 
-# Get list of uploaded files (mainly for testing server)
-@image_bp.route("/files", methods=["GET"])
-def files():
-    """
-    GET /files
-    """
-    files = list_uploaded()
-    return jsonify({"files": files})
+
+# --------------------------------------------------------------------------
+# GET /list-files
+# --------------------------------------------------------------------------
 
 @image_bp.route("/list-files", methods=["GET"])
 @require_auth
 def list_files(current_user):
     """
-    GET /list-files
-    Returns JSON list of filenames from AWS S3
+    List all clothing images for the authenticated user.
+    Returns: { "user_id": "...", "images": [ { "s3_key", "filename", "url" }, ... ] }
     """
     user_id = current_user["user_id"]
-    
-    if not user_id:
-        return jsonify({"error": "user_id is required"}), 400
-    
+
     try:
         from storage.aws_s3 import list_user_images
-        files = list_user_images(user_id) 
-        
+        images = list_user_images(user_id)
+
         return jsonify({
             "user_id": user_id,
-            "images": files
+            "images": images,
         }), 200
-        
+
     except Exception as e:
+        logger.exception("List files failed for user %s", user_id)
         return jsonify({"error": f"Failed to list files: {str(e)}"}), 500
 
 
@@ -261,5 +272,81 @@ def delete(current_user, image_id):
             return jsonify({"error": "Delete failed"}), 500
             
     except Exception as e:
-        logger.error(f"Error in delete route: {str(e)}")
+        logger.error(f"Error deleting closet item {s3_key}: {str(e)}")
         return jsonify({"error": str(e)}), 500
+
+
+@image_bp.route("/closet/<path:s3_key>", methods=["PATCH"])
+@require_auth
+def update_closet_item(current_user, s3_key):
+    """
+    PATCH /closet/<s3_key>
+    Updates name and/or category for a closet item.
+    Expects JSON: { "name": "...", "category": "..." }
+    """
+    user_id = current_user["user_id"]
+
+    user_prefix = f"users/{user_id}/images/"
+    if not s3_key.startswith(user_prefix):
+        return jsonify({"error": "Access denied"}), 403
+
+    data = request.get_json(silent=True) or {}
+
+    import os as _os
+    filename = s3_key.split("/")[-1]
+    image_id = _os.path.splitext(filename)[0]
+
+    try:
+        from storage.aws_s3 import update_item_metadata
+        update_item_metadata(
+            user_id, image_id,
+            name=data.get('name'),
+            category=data.get('category'),
+        )
+        return jsonify({"message": "Updated successfully"}), 200
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 404
+    except Exception as e:
+        logger.error(f"Error updating closet item {s3_key}: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+
+
+# --------------------------------------------------------------------------
+# DELETE /delete
+# --------------------------------------------------------------------------
+
+@image_bp.route("/delete", methods=["DELETE"])
+@require_auth
+def delete(current_user):
+    """
+    Delete a clothing image from both S3 and the FAISS index.
+    Expects JSON: { "s3_key": "users/.../clothing/..." }
+    """
+    user_id = current_user["user_id"]
+
+    data = request.get_json(silent=True) or {}
+    s3_key = data.get("s3_key", "").strip()
+
+    if not s3_key:
+        return jsonify({"error": "Missing s3_key"}), 400
+
+    # Verify the key belongs to this user (prevent cross-user deletion)
+    expected_prefix = f"users/{user_id}/clothing/"
+    if not s3_key.startswith(expected_prefix):
+        return jsonify({"error": "Unauthorized: s3_key does not belong to this user"}), 403
+
+    try:
+        from pipeline.process_image import remove_from_index
+        from storage.aws_s3 import delete_image
+
+        # 1. Remove from FAISS index (best-effort; image may not be indexed yet)
+        remove_from_index(user_id=user_id, s3_key=s3_key)
+
+        # 2. Delete from S3
+        delete_image(s3_key)
+
+        return jsonify({"deleted": s3_key}), 200
+
+    except Exception as e:
+        logger.exception("Delete failed for user %s, key %s", user_id, s3_key)
+        return jsonify({"error": f"Delete failed: {str(e)}"}), 500
