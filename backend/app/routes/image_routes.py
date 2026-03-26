@@ -200,6 +200,41 @@ def delete_closet_item(current_user, s3_key):
         logger.error(f"Error deleting closet item {s3_key}: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
+@image_bp.route("/closet/<path:s3_key>", methods=["PATCH"])
+@require_auth
+def update_closet_item(current_user, s3_key):
+    """
+    PATCH /closet/<s3_key>
+    Updates name and/or category for a closet item.
+    Expects JSON: { "name": "...", "category": "..." }
+    """
+    user_id = current_user["user_id"]
+
+    user_prefix = f"users/{user_id}/images/"
+    if not s3_key.startswith(user_prefix):
+        return jsonify({"error": "Access denied"}), 403
+
+    data = request.get_json(silent=True) or {}
+
+    import os as _os
+    filename = s3_key.split("/")[-1]
+    image_id = _os.path.splitext(filename)[0]
+
+    try:
+        from storage.aws_s3 import update_item_metadata
+        update_item_metadata(
+            user_id, image_id,
+            name=data.get('name'),
+            category=data.get('category'),
+        )
+        return jsonify({"message": "Updated successfully"}), 200
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 404
+    except Exception as e:
+        logger.error(f"Error updating closet item {s3_key}: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+
+
 @image_bp.route("/delete/<image_id>", methods=["DELETE"])
 @require_auth
 def delete(current_user, image_id):

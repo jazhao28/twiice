@@ -116,6 +116,33 @@ export const getCloset = async (accessToken: string): Promise<ClosetResponse> =>
   }
 };
 
+export interface UpdateClosetItemPayload {
+  name?: string | null;
+  category?: string;
+}
+
+export const updateClosetItem = async (
+  s3Key: string,
+  payload: UpdateClosetItemPayload,
+  accessToken: string,
+): Promise<void> => {
+  const response = await fetch(`${API_BASE_URL}/closet/${encodeURIComponent(s3Key)}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    let error: ErrorResponse;
+    try { error = JSON.parse(text); } catch { error = { error: text || 'Update failed' }; }
+    throw new Error(error.error || 'Update failed');
+  }
+};
+
 export const deleteClosetItem = async (s3Key: string, accessToken: string): Promise<void> => {
   const response = await fetch(`${API_BASE_URL}/closet/${encodeURIComponent(s3Key)}`, {
     method: 'DELETE',

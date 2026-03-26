@@ -376,7 +376,15 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         accessToken={accessToken}
         allItems={items}
         onClose={closeDetail}
-        onDeleted={(s3Key) => setItems(prev => prev.filter(i => i.s3_key !== s3Key))}
+        onDeleted={(s3Key) => {
+          setItems(prev => prev.filter(i => i.s3_key !== s3Key));
+          setDetailItem(null);
+        }}
+        onUpdated={(updatedItem) => {
+          setItems(prev => prev.map(i => i.s3_key === updatedItem.s3_key ? updatedItem : i));
+          setDetailItem(updatedItem);
+        }}
+        onDeleteFailed={loadCloset}
       />
 
       {/* Category Picker Modal */}

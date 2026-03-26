@@ -82,6 +82,43 @@ def update_user_metadata(user_id, image_id, category='Clothing', name=None):
         ContentType='application/json'
     )
 
+def update_item_metadata(user_id, image_id, name=None, category=None):
+    """Update name and/or category for an existing image in metadata.json."""
+    metadata_key = f"users/{user_id}/metadata.json"
+    s3 = get_s3_client()
+
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=metadata_key)
+        metadata = json.loads(response['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'NoSuchKey':
+            raise ValueError(f"No metadata found for user {user_id}")
+        raise e
+
+    found = False
+    for img in metadata.get("images", []):
+        if img.get("image_id") == image_id:
+            if category is not None:
+                img["category"] = category
+            if name is not None:
+                if name:
+                    img["name"] = name
+                else:
+                    img.pop("name", None)  # empty string clears the name
+            found = True
+            break
+
+    if not found:
+        raise ValueError(f"Image {image_id} not found in metadata")
+
+    s3.put_object(
+        Bucket=BUCKET_NAME,
+        Key=metadata_key,
+        Body=json.dumps(metadata),
+        ContentType='application/json'
+    )
+
+
 def upload_image(image_file, user_id=None, image_id=None, save_to_closet=True, category='Clothing', name=None):
     """
     1. Resizes the image to the standard resolution.
