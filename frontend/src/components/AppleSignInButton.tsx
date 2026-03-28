@@ -74,31 +74,32 @@ export function AppleSignInButton({
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: '#000',
-    paddingVertical: 14,
+    backgroundColor: '#ebebeb',
+    paddingVertical: 16,
     paddingHorizontal: 24,
-    borderRadius: 12,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 52,
+    height: 56,
   },
   buttonDisabled: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   appleIcon: {
-    width: 24,
-    height: 24,
-    marginRight: 12,
+    width: 20,
+    height: 20,
+    marginRight: 10,
+    tintColor: '#111827',
   },
   text: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
+    fontSize: 15,
+    fontFamily: 'Ubuntu-Medium',
+    color: '#111827',
   },
 });
 

@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, StatusBar, StyleSheet, Alert, ActivityIndicator, Text } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  View,
+  StatusBar,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  Text,
+  TouchableOpacity,
+  Image,
+} from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import Login from './src/pages/Login';
 import Home from './src/pages/Home';
@@ -8,7 +17,7 @@ import Closet from './src/pages/Closet';
 import Navbar from './src/components/Navbar';
 import { getStoredUser, getAccessToken, clearAuth } from './src/utils/authStorage';
 
-type Screen = 'upload' | 'closet';
+type Screen = 'upload' | 'closet' | 'account';
 
 interface User {
   id: string;
@@ -16,6 +25,52 @@ interface User {
   name: string;
   picture?: string;
 }
+
+function AccountScreen({ user, onLogout }: { user: User | null; onLogout: () => void }) {
+  return (
+    <SafeAreaView style={accountStyles.container} edges={['top']}>
+      <Text style={accountStyles.title}>Account</Text>
+      <View style={accountStyles.card}>
+        {user?.picture ? (
+          <Image source={{ uri: user.picture }} style={accountStyles.avatar} />
+        ) : (
+          <View style={accountStyles.avatarPlaceholder}>
+            <Text style={accountStyles.avatarInitial}>
+              {user?.name?.[0]?.toUpperCase() ?? '?'}
+            </Text>
+          </View>
+        )}
+        <Text style={accountStyles.name}>{user?.name ?? '—'}</Text>
+        <Text style={accountStyles.email}>{user?.email ?? '—'}</Text>
+      </View>
+      <TouchableOpacity style={accountStyles.logoutBtn} onPress={onLogout} activeOpacity={0.8}>
+        <Text style={accountStyles.logoutText}>Sign Out</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
+}
+
+const accountStyles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#fff', paddingHorizontal: 24 },
+  title: { fontSize: 28, fontFamily: 'Ubuntu-Bold', color: '#111827', marginTop: 12, marginBottom: 28 },
+  card: {
+    backgroundColor: '#f9fafb', borderRadius: 20, padding: 28,
+    alignItems: 'center', borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 24,
+  },
+  avatar: { width: 80, height: 80, borderRadius: 40, marginBottom: 16 },
+  avatarPlaceholder: {
+    width: 80, height: 80, borderRadius: 40, backgroundColor: '#10b981',
+    alignItems: 'center', justifyContent: 'center', marginBottom: 16,
+  },
+  avatarInitial: { fontSize: 32, fontFamily: 'Ubuntu-Bold', color: '#fff' },
+  name: { fontSize: 20, fontFamily: 'Ubuntu-Bold', color: '#111827', marginBottom: 6 },
+  email: { fontSize: 14, fontFamily: 'Ubuntu-Regular', color: '#6b7280' },
+  logoutBtn: {
+    backgroundColor: '#fee2e2', borderRadius: 14, paddingVertical: 16,
+    alignItems: 'center', borderWidth: 1, borderColor: '#fca5a5',
+  },
+  logoutText: { fontSize: 15, fontFamily: 'Ubuntu-Bold', color: '#dc2626' },
+});
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -31,7 +86,6 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('upload');
   const [isLoading, setIsLoading] = useState(true);
 
-  // Auto-login on app launch
   useEffect(() => {
     checkAuth();
   }, []);
@@ -42,7 +96,6 @@ export default function App() {
         getStoredUser(),
         getAccessToken(),
       ]);
-      
       if (storedUser && storedToken) {
         setUser(storedUser);
         setAccessToken(storedToken);
@@ -58,7 +111,6 @@ export default function App() {
   const handleLoginSuccess = (userData: User) => {
     setUser(userData);
     setIsAuthenticated(true);
-    // Token is already saved in storage by Login component
     getAccessToken().then((token: string | null) => {
       if (token) setAccessToken(token);
     });
@@ -85,7 +137,6 @@ export default function App() {
     );
   };
 
-  // Show loading screen while checking auth or loading fonts
   if (isLoading || !fontsLoaded) {
     return (
       <SafeAreaProvider>
@@ -98,7 +149,6 @@ export default function App() {
     );
   }
 
-  // Show login screen if not authenticated
   if (!isAuthenticated) {
     return (
       <SafeAreaProvider>
@@ -110,18 +160,19 @@ export default function App() {
     );
   }
 
-  // Show main app after authentication
   return (
     <SafeAreaProvider>
       <View style={styles.container}>
         <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-        {/* Both screens stay mounted so state (similarity cache, closet data, etc.)
-            survives tab switches. display:'none' hides without unmounting. */}
+        {/* All screens stay mounted; display:'none' hides without unmounting */}
         <View style={[styles.screen, screen !== 'upload' && styles.hidden]}>
           <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
         </View>
         <View style={[styles.screen, screen !== 'closet' && styles.hidden]}>
           <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
+        </View>
+        <View style={[styles.screen, screen !== 'account' && styles.hidden]}>
+          <AccountScreen user={user} onLogout={handleLogout} />
         </View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />
@@ -160,4 +211,3 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu-Medium',
   },
 });
-

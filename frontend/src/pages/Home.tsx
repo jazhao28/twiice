@@ -1,9 +1,20 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, Alert, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  Alert,
+  StyleSheet,
+  Animated,
+  Dimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import Button from '../components/Button';
+import { Ionicons } from '@expo/vector-icons';
 import { getCloset, compareImages } from '../services/api';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface HomeProps {
   onGoToCloset: () => void;
@@ -14,10 +25,12 @@ interface SimilarItem {
   filename: string;
   s3_key: string;
   url: string;
+  thumbnail_url?: string;
+  name?: string;
   score: number;
 }
 
-type FlowState = 'idle' | 'comparing' | 'results' | 'error';
+type FlowState = 'idle' | 'preview' | 'comparing' | 'results' | 'error';
 
 export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -25,58 +38,57 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
 
-  const pickImage = async () => {
-    Alert.alert(
-      'Choose Image Source',
-      'How would you like to add your item?',
-      [
-        { text: 'Take Photo', onPress: launchCamera },
-        { text: 'Choose from Library', onPress: launchLibrary },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-      { cancelable: true }
-    );
-  };
+  const progressAnim = useRef(new Animated.Value(0)).current;
 
-  const launchCamera = async () => {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Permission Required', 'Camera access is needed to take photos');
-      return;
+  useEffect(() => {
+    if (flowState === 'comparing') {
+      progressAnim.setValue(0);
+      Animated.timing(progressAnim, {
+        toValue: 0.8,
+        duration: 4000,
+        useNativeDriver: false,
+      }).start();
     }
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true, aspect: [1, 1], quality: 1.0,
-    });
-    if (!result.canceled && result.assets?.[0]) {
-      handleImageSelected(result.assets[0].uri);
-    }
-  };
+  }, [flowState, progressAnim]);
 
-  const launchLibrary = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+  const pickFromLibrary = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
       Alert.alert('Permission Required', 'Camera roll access is needed');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1.0,
+      mediaTypes: ['images'], allowsEditing: true, quality: 1.0,
     });
     if (!result.canceled && result.assets?.[0]) {
-      handleImageSelected(result.assets[0].uri);
+      setSelectedImage(result.assets[0].uri);
+      setFlowState('preview');
     }
   };
 
-  const handleImageSelected = async (imageUri: string) => {
-    setSelectedImage(imageUri);
+  const launchCamera = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission Required', 'Camera access is needed');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 1.0 });
+    if (!result.canceled && result.assets?.[0]) {
+      setSelectedImage(result.assets[0].uri);
+      setFlowState('preview');
+    }
+  };
+
+  const confirmCompare = async () => {
+    if (!selectedImage) return;
+    setFlowState('comparing');
     setErrorMessage(null);
     setSimilarItems([]);
-    setFlowState('comparing');
 
     try {
-      // Fetch closet metadata (for URLs / filenames) and run ANN compare in parallel
       const [closetResponse, compareResponse] = await Promise.all([
         getCloset(accessToken),
-        compareImages(imageUri, accessToken, 10),
+        compareImages(selectedImage, accessToken, 10),
       ]);
 
       const closetItems = closetResponse.items || [];
@@ -84,12 +96,19 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
       const similar: SimilarItem[] = compareResponse.results
         .filter(r => r.score >= 0.7)
-        .map(r => {
+        .reduce<SimilarItem[]>((acc, r) => {
           const item = closetByKey[r.id];
-          if (!item) return null;
-          return { filename: item.filename, s3_key: item.s3_key, url: item.url, score: r.score };
-        })
-        .filter((x): x is SimilarItem => x !== null);
+          if (!item) return acc;
+          acc.push({
+            filename: item.filename,
+            s3_key: item.s3_key,
+            url: item.url,
+            thumbnail_url: item.thumbnail_url,
+            name: item.name,
+            score: r.score,
+          });
+          return acc;
+        }, []);
 
       similar.sort((a, b) => b.score - a.score);
       setSimilarItems(similar);
@@ -97,7 +116,6 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Compare failed');
       setFlowState('error');
-      Alert.alert('Compare Failed', error instanceof Error ? error.message : 'Please try again');
     }
   };
 
@@ -108,202 +126,536 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     setSimilarItems([]);
   };
 
-  const getSimilarityLabel = (score: number): { label: string; color: string } => {
-    if (score >= 0.95) return { label: 'Nearly Identical', color: '#ef4444' };
-    if (score >= 0.90) return { label: 'Very Similar',     color: '#f97316' };
-    if (score >= 0.85) return { label: 'Similar',          color: '#f59e0b' };
-    if (score >= 0.75) return { label: 'Somewhat Similar', color: '#eab308' };
-    return                     { label: 'Slightly Similar', color: '#84cc16' };
-  };
-
-  if (flowState === 'comparing' && selectedImage) {
+  // ── Idle ─────────────────────────────────────────────────────────────────
+  if (flowState === 'idle') {
     return (
-      <View style={styles.container}>
-        <SafeAreaView edges={['top']}>
-          <View style={styles.uploadingContainer}>
-            <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
-            </View>
-            <ActivityIndicator size="large" color="#10b981" />
-            <Text style={styles.uploadingText}>Comparing</Text>
-            <Text style={styles.uploadingSubtext}>Searching your closet…</Text>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.idleInner}>
+          <Text style={styles.idleTitle}>Scan an image</Text>
+          <Text style={styles.idleSubtitle}>Find out if it's already in your closet</Text>
+
+          {/* Placeholder box with viewfinder corners */}
+          <View style={styles.idlePlaceholder}>
+            <View style={[styles.corner, styles.cornerTL]} />
+            <View style={[styles.corner, styles.cornerTR]} />
+            <View style={[styles.corner, styles.cornerBL]} />
+            <View style={[styles.corner, styles.cornerBR]} />
+            <Ionicons name="camera-outline" size={40} color="#c0c0c0" style={{ marginBottom: 10 }} />
+            <Text style={styles.idlePlaceholderText}>No image selected</Text>
           </View>
-        </SafeAreaView>
-      </View>
-    );
-  }
 
-  if (flowState === 'error' && selectedImage) {
-    return (
-      <View style={styles.container}>
-        <SafeAreaView edges={['top']}>
-          <View style={styles.uploadingContainer}>
-            <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
+          {/* Actions row — three-column so circle is truly screen-centered */}
+          <View style={styles.idleActions}>
+            <TouchableOpacity style={styles.uploadBtn} onPress={pickFromLibrary} activeOpacity={0.85}>
+              <Ionicons name="image-outline" size={18} color="#374151" style={{ marginBottom: 4 }} />
+              <Text style={styles.uploadBtnText}>Upload{'\n'}an image</Text>
+            </TouchableOpacity>
+            <View style={styles.cameraCenterWrap}>
+              <TouchableOpacity style={styles.cameraCircle} onPress={launchCamera} activeOpacity={0.85}>
+                <Ionicons name="camera-outline" size={34} color="#fff" />
+              </TouchableOpacity>
             </View>
-            <Text style={styles.errorText}>Something went wrong</Text>
-            <Text style={styles.uploadingSubtext}>{errorMessage}</Text>
-            <View style={styles.buttonWrapper}>
-              <Button title="TRY AGAIN" onPress={reset} />
-            </View>
+            <View style={styles.uploadBtnSpacer} />
           </View>
-        </SafeAreaView>
-      </View>
+        </View>
+      </SafeAreaView>
     );
   }
 
-  if (flowState === 'results' && selectedImage) {
+  // ── Preview ───────────────────────────────────────────────────────────────
+  if (flowState === 'preview' && selectedImage) {
     return (
-      <View style={styles.container}>
-        <SafeAreaView edges={['top']} style={styles.flex}>
-          <ScrollView contentContainerStyle={styles.resultsContainer}>
-            <View style={styles.resultsHeader}>
-              <View style={styles.imagePreview}>
-                <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
-              </View>
-              <Text style={styles.resultTitle}>
-                {similarItems.length > 0 ? 'Similar Items Found' : 'No Matches'}
-              </Text>
-              <Text style={styles.resultSubtitle}>
-                {similarItems.length > 0
-                  ? `${similarItems.length} item${similarItems.length > 1 ? 's' : ''} in your closet`
-                  : "You're good to buy this item"}
-              </Text>
-            </View>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.previewInner}>
+          <Text style={styles.previewTitle}>Preview</Text>
 
-            {similarItems.length > 0 ? (
-              <View style={styles.similarItemsContainer}>
-                <Text style={styles.sectionTitle}>Best Matches</Text>
-                {similarItems.map((item, index) => {
-                  const { label, color } = getSimilarityLabel(item.score);
-                  return (
-                    <View key={index} style={styles.similarItemCard}>
-                      <View style={styles.similarItemImage}>
-                        {item.url ? (
-                          <Image source={{ uri: item.url }} style={styles.image} resizeMode="cover" />
-                        ) : (
-                          <View style={styles.placeholderImage}>
-                            <Text style={styles.placeholderText}>Image</Text>
-                          </View>
-                        )}
-                      </View>
-                      <View style={styles.similarItemInfo}>
-                        <Text style={[styles.similarityLabel, { color }]}>{label}</Text>
-                        <Text style={styles.similarityPercentage}>
-                          {Math.round(item.score * 100)}% match
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            ) : (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>No similar items found</Text>
-                <Text style={styles.emptySubtitle}>This item is unique to your closet</Text>
-              </View>
-            )}
+          <View style={styles.previewImageWrap}>
+            <Image source={{ uri: selectedImage }} style={styles.previewImage} resizeMode="contain" />
+          </View>
 
-            <Button title="SCAN ANOTHER ITEM" onPress={reset} />
-          </ScrollView>
-        </SafeAreaView>
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.container}>
-      <SafeAreaView edges={['top']}>
-        <View style={styles.mainScreenContainer}>
-          <View style={styles.mainScreenContent}>
-            <Text style={styles.mainTitle}>Compare Before Buying</Text>
-            <Text style={styles.mainSubtitle}>See if you already own something similar</Text>
-            <View style={styles.buttonContainer}>
-              <Button title="SCAN ITEMS" onPress={pickImage} />
-            </View>
-            <TouchableOpacity style={styles.closetLink} onPress={onGoToCloset} activeOpacity={0.7}>
-              <Text style={styles.closetLinkText}>Build your closet first →</Text>
+          <View style={styles.previewActions}>
+            <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={0.8}>
+              <Ionicons name="close" size={26} color="#fff" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={0.8}>
+              <Ionicons name="checkmark" size={28} color="#fff" />
             </TouchableOpacity>
           </View>
         </View>
       </SafeAreaView>
-    </View>
-  );
+    );
+  }
+
+  // ── Analyzing ─────────────────────────────────────────────────────────────
+  if (flowState === 'comparing' && selectedImage) {
+    const progressWidth = progressAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: ['0%', '100%'],
+    });
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.analyzingContainer}>
+          <View style={styles.analyzingImageWrap}>
+            <Image source={{ uri: selectedImage }} style={styles.analyzingImage} resizeMode="cover" />
+            <View style={styles.analyzingOverlay} />
+          </View>
+          <View style={styles.analyzingContent}>
+            <View style={styles.analyzingSpinner}>
+              <Ionicons name="scan" size={28} color="#10b981" />
+            </View>
+            <Text style={styles.analyzingText}>Analyzing your item...</Text>
+            <Text style={styles.analyzingSubtext}>Searching your closet for matches</Text>
+            <View style={styles.progressTrack}>
+              <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
+            </View>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ── Results ───────────────────────────────────────────────────────────────
+  if ((flowState === 'results' || flowState === 'error') && selectedImage) {
+    const topItem = similarItems[0];
+    const matchPct = topItem ? Math.round(topItem.score * 100) : 0;
+    const hasMatch = similarItems.length > 0 && flowState !== 'error';
+
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        {/* Image card — fixed height, NOT full screen */}
+        <View style={styles.resultImageCard}>
+          <Image source={{ uri: selectedImage }} style={styles.resultImage} resizeMode="cover" />
+          <View style={styles.resultImageNav}>
+            <TouchableOpacity style={styles.navCircle} onPress={reset} activeOpacity={0.8}>
+              <Ionicons name="chevron-back" size={20} color="#374151" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.navCircle} onPress={() => setFlowState('preview')} activeOpacity={0.8}>
+              <Ionicons name="refresh" size={18} color="#374151" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Results panel — fixed, not scrollable */}
+        <View style={styles.resultPanel}>
+          {flowState === 'error' ? (
+            <View style={styles.resultSection}>
+              <Ionicons name="alert-circle" size={36} color="#ef4444" style={styles.resultIcon} />
+              <Text style={styles.resultHeading}>Something went wrong</Text>
+              <Text style={styles.resultBody}>{errorMessage || 'Please try again.'}</Text>
+              <TouchableOpacity style={styles.primaryBtn} onPress={reset} activeOpacity={0.85}>
+                <Text style={styles.primaryBtnText}>Try Again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : hasMatch ? (
+            <View style={styles.resultSection}>
+              <Ionicons name="alert-circle" size={36} color="#f59e0b" style={styles.resultIcon} />
+              <Text style={styles.resultHeading}>{matchPct}% match</Text>
+              <Text style={styles.resultBody}>
+                You already own something similar. Check your closet before buying.
+              </Text>
+
+              {/* Top match card */}
+              <View style={styles.matchCard}>
+                <View style={styles.matchThumb}>
+                  {topItem?.thumbnail_url || topItem?.url ? (
+                    <Image
+                      source={{ uri: topItem.thumbnail_url || topItem.url }}
+                      style={styles.matchThumbImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={[styles.matchThumbImage, { backgroundColor: '#e5e7eb' }]} />
+                  )}
+                </View>
+                <View style={styles.matchInfo}>
+                  <Text style={styles.matchLabel}>Top Match</Text>
+                  <Text style={styles.matchName} numberOfLines={2}>
+                    {topItem?.name || topItem?.filename || 'Closet item'}
+                  </Text>
+                  <View style={styles.matchBadge}>
+                    <Text style={styles.matchBadgeText}>{matchPct}% similar</Text>
+                  </View>
+                </View>
+              </View>
+
+              <TouchableOpacity style={styles.primaryBtn} onPress={reset} activeOpacity={0.85}>
+                <Text style={styles.primaryBtnText}>Scan Another Item</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.secondaryBtn} onPress={onGoToCloset} activeOpacity={0.8}>
+                <Text style={styles.secondaryBtnText}>View in Closet</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.resultSection}>
+              <Ionicons name="checkmark-circle" size={36} color="#10b981" style={styles.resultIcon} />
+              <Text style={styles.resultHeading}>You're all clear!</Text>
+              <Text style={styles.resultBody}>
+                Nothing similar in your closet. You're good to go.
+              </Text>
+              <TouchableOpacity style={styles.primaryBtn} onPress={reset} activeOpacity={0.85}>
+                <Text style={styles.primaryBtnText}>Scan Another Item</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.secondaryBtn} onPress={onGoToCloset} activeOpacity={0.8}>
+                <Text style={styles.secondaryBtnText}>Go to My Closet</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return null;
 }
 
+const IMAGE_CARD_HEIGHT = SCREEN_HEIGHT * 0.42;
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
-  flex: { flex: 1 },
-  uploadingContainer: {
-    paddingHorizontal: 24, paddingVertical: 32,
-    minHeight: '100%', justifyContent: 'center', alignItems: 'center',
+  container: {
+    flex: 1,
+    backgroundColor: '#ffffff',
   },
-  imagePreview: {
-    width: 220, height: 220, borderRadius: 24, overflow: 'hidden',
-    marginBottom: 28, borderWidth: 2, borderColor: '#e5e7eb',
+
+  // ── Idle ──────────────────────────────────────────────────────────────────
+  idleInner: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 118,
   },
-  image: { width: '100%', height: '100%' },
-  uploadingText: {
-    fontSize: 24, fontFamily: 'Ubuntu-Bold', color: '#111827', marginTop: 20,
+  idleTitle: {
+    fontSize: 28,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    marginBottom: 4,
   },
-  uploadingSubtext: {
-    fontSize: 16, fontFamily: 'Ubuntu-Medium', color: '#6b7280', marginTop: 10,
+  idleSubtitle: {
+    fontSize: 14,
+    fontFamily: 'Ubuntu-Regular',
+    color: '#9ca3af',
+    marginBottom: 20,
   },
-  resultsContainer: { paddingHorizontal: 24, paddingVertical: 32, paddingBottom: 120 },
-  resultsHeader: { alignItems: 'center', marginBottom: 32 },
-  resultTitle: {
-    fontSize: 32, fontFamily: 'Ubuntu-Bold', color: '#111827',
-    marginBottom: 12, marginTop: 20, letterSpacing: -0.5,
+  idlePlaceholder: {
+    flex: 1,
+    backgroundColor: '#f3f4f6',
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+    overflow: 'hidden',
   },
-  resultSubtitle: {
-    fontSize: 16, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
-    textAlign: 'center', marginBottom: 8, lineHeight: 24,
+  corner: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderColor: '#10b981',
   },
-  similarItemsContainer: { marginBottom: 28 },
-  sectionTitle: { fontSize: 20, fontFamily: 'Ubuntu-Bold', color: '#111827', marginBottom: 20 },
-  similarItemCard: {
-    backgroundColor: '#f9fafb', borderRadius: 18, padding: 18, marginBottom: 14,
-    flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: '#e5e7eb',
+  cornerTL: { top: 16, left: 16, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 4 },
+  cornerTR: { top: 16, right: 16, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 4 },
+  cornerBL: { bottom: 16, left: 16, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 4 },
+  cornerBR: { bottom: 16, right: 16, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 4 },
+  idlePlaceholderText: {
+    fontSize: 13,
+    fontFamily: 'Ubuntu-Regular',
+    color: '#c0c0c0',
   },
-  similarItemImage: {
-    width: 100, height: 100, borderRadius: 14, overflow: 'hidden',
-    marginRight: 18, borderWidth: 1, borderColor: '#e5e7eb',
+  idleActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
   },
-  similarItemInfo: { flex: 1 },
-  similarityLabel: { fontSize: 19, fontFamily: 'Ubuntu-Bold', marginBottom: 6 },
-  similarityPercentage: { fontSize: 15, fontFamily: 'Ubuntu-Medium', color: '#6b7280' },
-  emptyCard: {
-    backgroundColor: '#f0fdf4', borderRadius: 24, padding: 40,
-    alignItems: 'center', marginBottom: 20, borderWidth: 2, borderColor: '#10b981',
+  uploadBtn: {
+    width: 100,
+    height: 86,
+    backgroundColor: '#f3f4f6',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    borderBottomWidth: 4,
+    borderBottomColor: '#d1d5db',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
-  emptyTitle: { fontSize: 22, fontFamily: 'Ubuntu-Bold', color: '#10b981', marginBottom: 12 },
-  emptySubtitle: {
-    fontSize: 16, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
-    textAlign: 'center', lineHeight: 24,
+  uploadBtnText: {
+    fontSize: 12,
+    fontFamily: 'Ubuntu-Medium',
+    color: '#374151',
+    textAlign: 'center',
+    lineHeight: 18,
   },
-  errorText: {
-    fontSize: 24, fontFamily: 'Ubuntu-Bold', color: '#ef4444', marginTop: 20, marginBottom: 10,
+  cameraCenterWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  placeholderImage: {
-    width: '100%', height: '100%', backgroundColor: '#f3f4f6',
-    alignItems: 'center', justifyContent: 'center',
+  uploadBtnSpacer: {
+    width: 100,
   },
-  placeholderText: { fontSize: 15, fontFamily: 'Ubuntu-Medium', color: '#9ca3af' },
-  mainScreenContainer: {
-    minHeight: '100%', alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 28, paddingBottom: 20,
+  cameraCircle: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    backgroundColor: '#10b981',
+    borderBottomWidth: 5,
+    borderBottomColor: '#059669',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  mainScreenContent: { width: '100%', maxWidth: 420 },
-  mainTitle: {
-    fontSize: 40, fontFamily: 'Ubuntu-Bold', color: '#111827',
-    textAlign: 'center', marginBottom: 12, letterSpacing: -1,
+
+  // ── Preview ────────────────────────────────────────────────────────────────
+  previewInner: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 122,
+    alignItems: 'center',
   },
-  mainSubtitle: {
-    fontSize: 17, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
-    textAlign: 'center', marginBottom: 40, lineHeight: 26,
+  previewTitle: {
+    fontSize: 28,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    marginBottom: 16,
+    alignSelf: 'center',
   },
-  buttonContainer: { marginBottom: 28 },
-  buttonWrapper: { marginTop: 28, width: '100%' },
-  closetLink: { alignItems: 'center', paddingVertical: 18 },
-  closetLinkText: { fontSize: 16, fontFamily: 'Ubuntu-Bold', color: '#10b981' },
+  previewImageWrap: {
+    flex: 1,
+    width: '100%',
+    borderRadius: 20,
+    overflow: 'hidden',
+    marginBottom: 24,
+    backgroundColor: '#111827',
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  previewActions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 40,
+  },
+  cancelCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#ef4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#10b981',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // ── Analyzing ──────────────────────────────────────────────────────────────
+  analyzingContainer: {
+    flex: 1,
+  },
+  analyzingImageWrap: {
+    height: IMAGE_CARD_HEIGHT,
+    position: 'relative',
+  },
+  analyzingImage: {
+    width: '100%',
+    height: '100%',
+  },
+  analyzingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  analyzingContent: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+    paddingBottom: 100,
+    gap: 12,
+  },
+  analyzingSpinner: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#ecfdf5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  analyzingText: {
+    fontSize: 20,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+  },
+  analyzingSubtext: {
+    fontSize: 14,
+    fontFamily: 'Ubuntu-Regular',
+    color: '#6b7280',
+    marginBottom: 8,
+  },
+  progressTrack: {
+    width: '100%',
+    height: 6,
+    backgroundColor: '#e5e7eb',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#10b981',
+    borderRadius: 3,
+  },
+
+  // ── Results ────────────────────────────────────────────────────────────────
+  resultImageCard: {
+    height: IMAGE_CARD_HEIGHT,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  resultImage: {
+    width: '100%',
+    height: '100%',
+  },
+  resultImageNav: {
+    position: 'absolute',
+    top: 16,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+  },
+  navCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resultPanel: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  resultSection: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 148,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resultIcon: {
+    marginBottom: 10,
+  },
+  resultHeading: {
+    fontSize: 22,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  resultBody: {
+    fontSize: 14,
+    fontFamily: 'Ubuntu-Regular',
+    color: '#6b7280',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 18,
+    maxWidth: 270,
+  },
+
+  // Match card
+  matchCard: {
+    width: '100%',
+    flexDirection: 'row',
+    backgroundColor: '#f9fafb',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    padding: 14,
+    marginBottom: 20,
+    gap: 14,
+  },
+  matchThumb: {
+    width: 72,
+    height: 88,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#e5e7eb',
+  },
+  matchThumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  matchInfo: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 6,
+  },
+  matchLabel: {
+    fontSize: 11,
+    fontFamily: 'Ubuntu-Medium',
+    color: '#9ca3af',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  matchName: {
+    fontSize: 16,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    lineHeight: 22,
+  },
+  matchBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#fef3c7',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  matchBadgeText: {
+    fontSize: 12,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#d97706',
+  },
+
+  // Shared buttons — Duolingo-style: solid bottom border as depth, no glow
+  primaryBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#10b981',
+    borderRadius: 14,
+    paddingVertical: 16,
+    marginBottom: 12,
+    borderBottomWidth: 4,
+    borderBottomColor: '#059669',
+  },
+  primaryBtnText: {
+    fontSize: 16,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#ffffff',
+  },
+  secondaryBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    paddingVertical: 16,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderColor: '#d1d5db',
+    borderBottomColor: '#9ca3af',
+  },
+  secondaryBtnText: {
+    fontSize: 16,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#374151',
+  },
 });
