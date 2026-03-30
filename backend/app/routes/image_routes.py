@@ -249,6 +249,7 @@ def update_closet_item(current_user, s3_key):
             user_id, image_id,
             name=data.get('name'),
             category=data.get('category'),
+            description=data.get('description'),
         )
         return jsonify({"message": "Updated successfully"}), 200
 
