@@ -2,8 +2,10 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, Image, Alert,
   ActivityIndicator, StyleSheet, RefreshControl, Modal,
+  TextInput, ScrollView, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadImage, getCloset, deleteClosetItem, compareImages, ClosetItem } from '../services/api';
 import { getAccessToken } from '../utils/authStorage';
@@ -11,7 +13,14 @@ import CompareResults from '../components/CompareResults';
 import ItemDetailModal from '../components/ItemDetailModal';
 import CategoryPickerModal from '../components/CategoryPickerModal';
 
-const PAGE_SIZE = 20;
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const GRID_PADDING = 12;
+const GRID_GAP     = 8;
+const NUM_COLS     = 3;
+const CELL_SIZE    = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (NUM_COLS - 1)) / NUM_COLS;
+const PAGE_SIZE   = 30;
+
+const FILTER_CATS = ['All', 'Tops', 'Pants', 'Dresses', 'Outerwear', 'Shoes', 'Accessories', 'Activewear', 'Other'];
 
 interface ClosetProps {
   user: { email: string; name: string } | null;
@@ -27,20 +36,22 @@ interface SimilarItem {
 }
 
 export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
-  const [items, setItems] = useState<ClosetItem[]>([]);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [uploading, setUploading] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [comparing, setComparing] = useState(false);
-  const [showResults, setShowResults] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<ClosetItem | null>(null);
-  const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
-  const [detailItem, setDetailItem] = useState<ClosetItem | null>(null);
-  const [showDetail, setShowDetail] = useState(false);
-  const [pendingImageUri, setPendingImageUri] = useState<string | null>(null);
+  const [items, setItems]                       = useState<ClosetItem[]>([]);
+  const [visibleCount, setVisibleCount]         = useState(PAGE_SIZE);
+  const [uploading, setUploading]               = useState(false);
+  const [loading, setLoading]                   = useState(false);
+  const [loadError, setLoadError]               = useState<string | null>(null);
+  const [refreshing, setRefreshing]             = useState(false);
+  const [comparing, setComparing]               = useState(false);
+  const [showResults, setShowResults]           = useState(false);
+  const [selectedItem, setSelectedItem]         = useState<ClosetItem | null>(null);
+  const [similarItems, setSimilarItems]         = useState<SimilarItem[]>([]);
+  const [detailItem, setDetailItem]             = useState<ClosetItem | null>(null);
+  const [showDetail, setShowDetail]             = useState(false);
+  const [pendingImageUri, setPendingImageUri]   = useState<string | null>(null);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
+  const [searchQuery, setSearchQuery]           = useState('');
+  const [activeCategory, setActiveCategory]     = useState('All');
 
   const loadCloset = useCallback(async () => {
     setLoadError(null);
@@ -79,11 +90,8 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     try {
       const token = accessToken || await getAccessToken();
       if (!token) return;
-
-      // Send the item's presigned URL as the query image for ANN search
       const response = await compareImages(item.url, token, items.length);
       const closetByKey = Object.fromEntries(items.map(i => [i.s3_key, i]));
-
       const similar: SimilarItem[] = response.results
         .filter(r => r.id !== item.s3_key && r.score >= 0.7)
         .map(r => {
@@ -92,7 +100,6 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           return { filename: other.filename, s3_key: other.s3_key, url: other.url, score: r.score };
         })
         .filter((x): x is SimilarItem => x !== null);
-
       similar.sort((a, b) => b.score - a.score);
       setSimilarItems(similar);
       setShowResults(true);
@@ -116,9 +123,6 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
   const closeDetail = useCallback(() => {
     setShowDetail(false);
-    // Keep detailItem set so ItemDetailModal preserves similarity results
-    // when the same item is reopened. A different item will clear them via
-    // the s3_key comparison in ItemDetailModal's useEffect.
   }, []);
 
   const handleDeleteFromResults = useCallback(() => {
@@ -160,13 +164,13 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     }
   }, []);
 
-  const handleCategoryConfirmed = useCallback(async (category: string, name?: string) => {
+  const handleCategoryConfirmed = useCallback(async (category: string, name?: string, description?: string) => {
     if (!pendingImageUri) return;
     setUploading(true);
     try {
       const token = accessToken || await getAccessToken();
       if (!token) { Alert.alert('Error', 'Not authenticated'); return; }
-      await uploadImage(pendingImageUri, token, true, category, name);
+      await uploadImage(pendingImageUri, token, true, category, name, description);
       await loadCloset();
       setShowCategoryPicker(false);
       setPendingImageUri(null);
@@ -183,37 +187,32 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     setPendingImageUri(null);
   }, []);
 
-  // Only slice when items or visibleCount changes — avoids unnecessary array allocations
-  const visibleItems = useMemo(() => items.slice(0, visibleCount), [items, visibleCount]);
+  const filteredItems = useMemo(() => {
+    let result = items;
+    if (activeCategory !== 'All') {
+      result = result.filter(item => item.category === activeCategory);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      result = result.filter(item =>
+        item.name?.toLowerCase().includes(q) ||
+        item.category?.toLowerCase().includes(q)
+      );
+    }
+    return result.slice(0, visibleCount);
+  }, [items, activeCategory, searchQuery, visibleCount]);
 
   const renderItem = useCallback(({ item }: { item: ClosetItem }) => (
     <TouchableOpacity
-      style={styles.gridItem}
+      style={styles.gridCell}
       onPress={() => openDetail(item)}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
     >
-      <View style={styles.itemCard}>
-        <Image
-          source={{ uri: item.thumbnail_url || item.url }}
-          style={styles.itemImage}
-          resizeMode="cover"
-        />
-      </View>
-      <View style={styles.itemMeta}>
-        <View style={styles.categoryPill}>
-          <Text style={styles.categoryPillText}>{item.category ?? 'Clothing'}</Text>
-        </View>
-        {item.name ? (
-          <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
-        ) : null}
-        <Text style={styles.itemDate} numberOfLines={1}>
-          {item.uploaded_at
-            ? new Date(item.uploaded_at).toLocaleDateString('en-US', {
-                month: 'short', day: 'numeric', year: 'numeric',
-              })
-            : '—'}
-        </Text>
-      </View>
+      <Image
+        source={{ uri: item.thumbnail_url || item.url }}
+        style={styles.cellImage}
+        resizeMode="cover"
+      />
     </TouchableOpacity>
   ), [openDetail]);
 
@@ -231,10 +230,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       <View style={[styles.container, styles.centred]}>
         <Text style={styles.emptyTitle}>Couldn't load closet</Text>
         <Text style={styles.emptySubtitle}>{loadError}</Text>
-        <TouchableOpacity
-          style={styles.retryBtn}
-          onPress={() => { setLoading(true); loadCloset(); }}
-        >
+        <TouchableOpacity style={styles.retryBtn} onPress={() => { setLoading(true); loadCloset(); }}>
           <Text style={styles.retryText}>Retry</Text>
         </TouchableOpacity>
       </View>
@@ -244,29 +240,71 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   return (
     <View style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.flex}>
-        {/* Header */}
+
+        {/* ── Header ── */}
         <View style={styles.header}>
-          <View style={styles.headerTop}>
-            <View style={styles.titleContainer}>
-              <Text style={styles.title}>My Closet</Text>
-              {items.length > 0 && (
-                <Text style={styles.itemCount}>
-                  {items.length} {items.length === 1 ? 'item' : 'items'}
-                </Text>
-              )}
-            </View>
-            <TouchableOpacity style={styles.logoutButton} onPress={onLogout} activeOpacity={0.7}>
-              <Text style={styles.logoutText}>Sign Out</Text>
+          <Text style={styles.title}>Closet</Text>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={[styles.headerIconBtn, uploading && styles.headerIconBtnDisabled]}
+              onPress={addItem}
+              activeOpacity={0.8}
+              disabled={uploading}
+            >
+              {uploading
+                ? <ActivityIndicator size="small" color="#10b981" />
+                : <Ionicons name="add" size={22} color="#111827" />
+              }
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Grid — FlatList virtualises; only visible cells are rendered */}
+        {/* ── Search bar ── */}
+        <View style={styles.searchRow}>
+          <View style={styles.searchBar}>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search your closet"
+              placeholderTextColor="#9ca3af"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+            />
+            <Ionicons name="search" size={18} color="#9ca3af" style={styles.searchIcon} />
+          </View>
+        </View>
+
+        {/* ── Category filter ── */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScrollView}
+          contentContainerStyle={styles.filterRow}
+        >
+          {FILTER_CATS.map((cat) => {
+            const active = activeCategory === cat;
+            return (
+              <TouchableOpacity
+                key={cat}
+                style={[styles.filterChip, active && styles.filterChipActive]}
+                onPress={() => setActiveCategory(cat)}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {cat}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* ── Grid ── */}
         <FlatList
-          data={visibleItems}
+          data={filteredItems}
           renderItem={renderItem}
           keyExtractor={(item) => item.s3_key}
-          numColumns={2}
+          numColumns={NUM_COLS}
           contentContainerStyle={styles.listContent}
           columnWrapperStyle={styles.columnWrapper}
           showsVerticalScrollIndicator={false}
@@ -277,9 +315,14 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           onEndReachedThreshold={0.5}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Text style={styles.emptyTitle}>Your Closet is Empty</Text>
+              <Ionicons name="shirt-outline" size={52} color="#d1d5db" style={{ marginBottom: 16 }} />
+              <Text style={styles.emptyTitle}>
+                {searchQuery || activeCategory !== 'All' ? 'No items found' : 'Your closet is empty'}
+              </Text>
               <Text style={styles.emptySubtitle}>
-                Tap the + button below to add your first item
+                {searchQuery || activeCategory !== 'All'
+                  ? 'Try a different search or category'
+                  : 'Tap + to add your first item'}
               </Text>
             </View>
           }
@@ -289,35 +332,20 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
               : null
           }
         />
-
-        {/* FAB */}
-        <View style={styles.fabContainer}>
-          <TouchableOpacity
-            style={[styles.fab, uploading && styles.fabDisabled]}
-            onPress={addItem}
-            activeOpacity={0.9}
-            disabled={uploading}
-          >
-            {uploading
-              ? <ActivityIndicator size="large" color="#fff" />
-              : <Text style={styles.fabIcon}>+</Text>
-            }
-          </TouchableOpacity>
-        </View>
       </SafeAreaView>
 
-      {/* Comparing overlay */}
+      {/* ── Comparing overlay ── */}
       {comparing && (
         <View style={styles.comparingOverlay}>
           <View style={styles.comparingContent}>
             <ActivityIndicator size="large" color="#10b981" />
             <Text style={styles.comparingText}>Comparing</Text>
-            <Text style={styles.comparingSubtext}>Finding similar items</Text>
+            <Text style={styles.comparingSubtext}>Finding similar items…</Text>
           </View>
         </View>
       )}
 
-      {/* Results modal */}
+      {/* ── Results modal ── */}
       <Modal
         visible={showResults}
         animationType="slide"
@@ -334,7 +362,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         )}
       </Modal>
 
-      {/* Item detail modal */}
+      {/* ── Item detail modal ── */}
       <ItemDetailModal
         item={detailItem}
         visible={showDetail}
@@ -352,7 +380,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         onDeleteFailed={loadCloset}
       />
 
-      {/* Category picker */}
+      {/* ── Category picker ── */}
       <CategoryPickerModal
         visible={showCategoryPicker}
         imageUri={pendingImageUri}
@@ -366,78 +394,128 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#ffffff' },
-  flex: { flex: 1 },
-  centred: { justifyContent: 'center', alignItems: 'center' },
+  flex:      { flex: 1 },
+  centred:   { justifyContent: 'center', alignItems: 'center' },
+
   loadingText: {
-    marginTop: 20, fontSize: 17, color: '#9ca3af', fontFamily: 'Ubuntu-Medium',
+    marginTop: 16, fontSize: 16, color: '#9ca3af', fontFamily: 'Ubuntu-Medium',
   },
+
+  // ── Header ──
   header: {
-    paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24,
-    borderBottomWidth: 1, borderBottomColor: '#e5e7eb',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 16,
   },
-  headerTop: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
-  },
-  titleContainer: { flex: 1 },
   title: {
-    fontSize: 36, fontFamily: 'Ubuntu-Bold', color: '#111827',
-    marginBottom: 6, letterSpacing: -0.5,
+    fontSize: 32, fontFamily: 'Ubuntu-Bold', color: '#111827',
   },
-  itemCount: { fontSize: 15, color: '#6b7280', fontFamily: 'Ubuntu-Medium' },
-  logoutButton: {
-    paddingHorizontal: 16, paddingVertical: 10,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-    borderRadius: 10, borderWidth: 1.5, borderColor: '#10b981',
+  headerActions: {
+    flexDirection: 'row', gap: 8,
   },
-  logoutText: { fontSize: 13, fontFamily: 'Ubuntu-Bold', color: '#10b981' },
+  headerIconBtn: {
+    width: 40, height: 40, borderRadius: 12,
+    backgroundColor: '#f3f4f6',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: '#e5e7eb',
+    borderBottomWidth: 3, borderBottomColor: '#d1d5db',
+  },
+  headerIconBtnDisabled: { opacity: 0.5 },
+
+  // ── Search ──
+  searchRow: {
+    paddingHorizontal: 20,
+    marginBottom: 12,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f3f4f6',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 44,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: 'Ubuntu-Regular',
+    color: '#111827',
+  },
+  searchIcon: { marginLeft: 6 },
+
+  // ── Category filter ──
+  filterScrollView: {
+    flexGrow: 0,
+    flexShrink: 0,
+    marginBottom: 12,
+  },
+  filterRow: {
+    paddingHorizontal: 20,
+    gap: 8,
+    alignItems: 'center',
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#f3f4f6',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    alignSelf: 'flex-start',
+  },
+  filterChipActive: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#10b981',
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontFamily: 'Ubuntu-Medium',
+    color: '#6b7280',
+  },
+  filterChipTextActive: {
+    color: '#10b981',
+  },
+
+  // ── Grid ──
   listContent: {
-    paddingHorizontal: 12, paddingTop: 20, paddingBottom: 160,
+    paddingHorizontal: GRID_PADDING,
+    paddingTop: GRID_PADDING,
+    paddingBottom: 100,
   },
-  columnWrapper: { gap: 0 },
+  columnWrapper: { gap: GRID_GAP },
+  gridCell: {
+    width: CELL_SIZE,
+    height: CELL_SIZE,
+    backgroundColor: '#e5e7eb',
+    marginBottom: GRID_GAP,
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  cellImage: { width: '100%', height: '100%' },
+
+  // ── Empty state ──
   emptyState: {
-    paddingVertical: 120, alignItems: 'center', justifyContent: 'center',
+    paddingTop: 80, alignItems: 'center', paddingHorizontal: 40,
   },
   emptyTitle: {
-    fontSize: 22, fontFamily: 'Ubuntu-Bold', color: '#111827', marginBottom: 12,
+    fontSize: 20, fontFamily: 'Ubuntu-Bold', color: '#111827', marginBottom: 8, textAlign: 'center',
   },
   emptySubtitle: {
-    fontSize: 16, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
-    textAlign: 'center', paddingHorizontal: 48, lineHeight: 24,
+    fontSize: 15, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
+    textAlign: 'center', lineHeight: 22,
   },
   retryBtn: {
-    marginTop: 24, paddingHorizontal: 24, paddingVertical: 12,
+    marginTop: 20, paddingHorizontal: 24, paddingVertical: 12,
     backgroundColor: '#10b981', borderRadius: 12,
   },
-  retryText: { fontSize: 16, fontFamily: 'Ubuntu-Bold', color: '#fff' },
-  gridItem: { width: '50%', padding: 8 },
-  itemCard: {
-    aspectRatio: 1, borderRadius: 20, overflow: 'hidden',
-    backgroundColor: '#f3f4f6', borderWidth: 1, borderColor: '#e5e7eb',
-  },
-  itemImage: { width: '100%', height: '100%' },
-  itemMeta: { paddingTop: 8, paddingHorizontal: 2 },
-  categoryPill: {
-    alignSelf: 'flex-start', backgroundColor: '#dcfce7',
-    borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3,
-    marginBottom: 4, borderWidth: 1, borderColor: '#10b981',
-  },
-  categoryPillText: { fontSize: 11, fontFamily: 'Ubuntu-Bold', color: '#10b981' },
-  itemName: {
-    fontSize: 12, fontFamily: 'Ubuntu-Bold', color: '#111827',
-    marginBottom: 2, marginTop: 1,
-  },
-  itemDate: { fontSize: 11, fontFamily: 'Ubuntu-Regular', color: '#9ca3af' },
-  fabContainer: {
-    position: 'absolute', bottom: 130, left: 0, right: 0, alignItems: 'center',
-  },
-  fab: {
-    width: 68, height: 68, borderRadius: 34,
-    backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center',
-  },
-  fabDisabled: { backgroundColor: '#d1d5db' },
-  fabIcon: {
-    fontSize: 36, color: '#ffffff', fontWeight: '300', lineHeight: 36,
-  },
+  retryText: { fontSize: 15, fontFamily: 'Ubuntu-Bold', color: '#fff' },
+
+  // ── Comparing overlay ──
   comparingOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'rgba(255, 255, 255, 0.96)',
@@ -448,6 +526,6 @@ const styles = StyleSheet.create({
     fontSize: 22, fontFamily: 'Ubuntu-Bold', color: '#111827', marginTop: 20,
   },
   comparingSubtext: {
-    fontSize: 16, fontFamily: 'Ubuntu-Regular', color: '#6b7280', marginTop: 10,
+    fontSize: 15, fontFamily: 'Ubuntu-Regular', color: '#6b7280', marginTop: 8,
   },
 });

@@ -53,7 +53,7 @@ def get_presigned_url(s3_key, expires_in=3600):
         print(f"Error during image URL retrieval: {e}")
         return None
 
-def update_user_metadata(user_id, image_id, category='Clothing', name=None):
+def update_user_metadata(user_id, image_id, category='Clothing', name=None, description=None):
     metadata_key = f"users/{user_id}/metadata.json"
     s3 = get_s3_client()
 
@@ -75,6 +75,8 @@ def update_user_metadata(user_id, image_id, category='Clothing', name=None):
     }
     if name:
         entry["name"] = name
+    if description:
+        entry["description"] = description
     metadata["images"].append(entry)
 
     s3.put_object(
@@ -84,8 +86,8 @@ def update_user_metadata(user_id, image_id, category='Clothing', name=None):
         ContentType='application/json'
     )
 
-def update_item_metadata(user_id, image_id, name=None, category=None):
-    """Update name and/or category for an existing image in metadata.json."""
+def update_item_metadata(user_id, image_id, name=None, category=None, description=None):
+    """Update name, category, and/or description for an existing image in metadata.json."""
     metadata_key = f"users/{user_id}/metadata.json"
     s3 = get_s3_client()
 
@@ -106,7 +108,12 @@ def update_item_metadata(user_id, image_id, name=None, category=None):
                 if name:
                     img["name"] = name
                 else:
-                    img.pop("name", None)  # empty string clears the name
+                    img.pop("name", None)
+            if description is not None:
+                if description:
+                    img["description"] = description
+                else:
+                    img.pop("description", None)
             found = True
             break
 
@@ -121,7 +128,7 @@ def update_item_metadata(user_id, image_id, name=None, category=None):
     )
 
 
-def upload_image(image_file, user_id=None, image_id=None, save_to_closet=True, category='Clothing', name=None):
+def upload_image(image_file, user_id=None, image_id=None, save_to_closet=True, category='Clothing', name=None, description=None):
     """
     1. Resizes the image to the standard resolution.
     2. Uploads the processed image to AWS S3.
@@ -167,7 +174,7 @@ def upload_image(image_file, user_id=None, image_id=None, save_to_closet=True, c
         )
 
         if save_to_closet:
-            update_user_metadata(user_id, image_id, category=category, name=name)
+            update_user_metadata(user_id, image_id, category=category, name=name, description=description)
 
         return s3_key
     except Exception as e:
@@ -197,6 +204,7 @@ def list_user_images(user_id):
             img.setdefault('category', 'Clothing')
             img.setdefault('uploaded_at', None)
             img.setdefault('name', None)
+            img.setdefault('description', None)
             thumbnail_key = img.get('thumbnail_key')
             img['thumbnail_url'] = get_presigned_url(thumbnail_key) if thumbnail_key else None
 

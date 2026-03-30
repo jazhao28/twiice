@@ -52,7 +52,7 @@ interface CategoryPickerModalProps {
   visible: boolean;
   imageUri: string | null;
   uploading: boolean;
-  onConfirm: (category: string, name?: string) => void;
+  onConfirm: (category: string, name?: string, description?: string) => void;
   onCancel: () => void;
 }
 
@@ -66,7 +66,9 @@ export default function CategoryPickerModal({
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [itemName, setItemName] = useState('');
+  const [itemDescription, setItemDescription] = useState('');
   const inputRef = useRef<TextInput>(null);
+  const descriptionRef = useRef<TextInput>(null);
 
   const handleCategoryNext = () => {
     if (!selected) return;
@@ -76,23 +78,25 @@ export default function CategoryPickerModal({
 
   const handleSave = () => {
     if (!selected) return;
-    onConfirm(selected, itemName.trim() || undefined);
+    onConfirm(selected, itemName.trim() || undefined, itemDescription.trim() || undefined);
   };
 
   const handleSkip = () => {
     if (!selected) return;
-    onConfirm(selected, undefined);
+    onConfirm(selected, undefined, undefined);
   };
 
   const handleBack = () => {
     setStep(1);
     setItemName('');
+    setItemDescription('');
   };
 
   const handleCancel = () => {
     setSelected(null);
     setStep(1);
     setItemName('');
+    setItemDescription('');
     onCancel();
   };
 
@@ -107,9 +111,9 @@ export default function CategoryPickerModal({
         style={styles.root}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* Image banner — fills top, fixed height */}
+        {/* Image banner — show full image */}
         {imageUri ? (
-          <Image source={{ uri: imageUri }} style={styles.banner} resizeMode="cover" />
+          <Image source={{ uri: imageUri }} style={styles.banner} resizeMode="contain" />
         ) : (
           <View style={[styles.banner, styles.bannerPlaceholder]} />
         )}
@@ -181,7 +185,11 @@ export default function CategoryPickerModal({
           ) : (
             /* ── Step 2: Name the item ── */
             <>
-              <View style={styles.scroll}>
+              <ScrollView
+                contentContainerStyle={styles.scroll}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
                 <View style={styles.headerRow}>
                   <TouchableOpacity
                     onPress={handleBack}
@@ -221,11 +229,29 @@ export default function CategoryPickerModal({
                   value={itemName}
                   onChangeText={setItemName}
                   maxLength={60}
-                  returnKeyType="done"
-                  onSubmitEditing={handleSave}
+                  returnKeyType="next"
+                  onSubmitEditing={() => descriptionRef.current?.focus()}
                   editable={!uploading}
                 />
-              </View>
+
+                {/* Description input */}
+                <Text style={styles.descLabel}>Description</Text>
+                <TextInput
+                  ref={descriptionRef}
+                  style={[styles.nameInput, styles.descInput]}
+                  placeholder="e.g. Slightly oversized fit, great for layering"
+                  placeholderTextColor="#9ca3af"
+                  value={itemDescription}
+                  onChangeText={setItemDescription}
+                  maxLength={200}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSave}
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                  editable={!uploading}
+                />
+              </ScrollView>
 
               <View style={styles.footer}>
                 <TouchableOpacity
@@ -265,7 +291,8 @@ const styles = StyleSheet.create({
   },
   banner: {
     width: SCREEN_WIDTH,
-    height: 220,
+    height: 260,
+    backgroundColor: '#111827',
   },
   bannerPlaceholder: {
     backgroundColor: '#e5e7eb',
@@ -413,5 +440,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Ubuntu-Regular',
     color: '#9ca3af',
+  },
+  descLabel: {
+    fontSize: 13,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#6b7280',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  descInput: {
+    height: 90,
+    paddingTop: 14,
   },
 });

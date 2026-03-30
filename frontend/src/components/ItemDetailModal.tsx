@@ -22,6 +22,7 @@ import { ClosetItem, compareImages, deleteClosetItem, updateClosetItem } from '.
 import Button from './Button';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const IMAGE_HEIGHT = SCREEN_WIDTH * 1.1;   // tall portrait ratio
 
 const CATEGORY_LABELS = [
   'Tops', 'Pants', 'Dresses', 'Outerwear',
@@ -75,12 +76,10 @@ export default function ItemDetailModal({
   onUpdated,
   onDeleteFailed,
 }: ItemDetailModalProps) {
-  // ── Local item copy for optimistic updates ──
   const [localItem, setLocalItem] = useState<ClosetItem | null>(item);
 
   useEffect(() => {
     if (item) {
-      // Only wipe similarity results when switching to a different item
       if (item.s3_key !== localItem?.s3_key) {
         setSimilarItems([]);
         setShowSimilar(false);
@@ -89,50 +88,43 @@ export default function ItemDetailModal({
     }
   }, [item]);
 
-  // ── Similarity ──
-  const [comparing, setComparing]     = useState(false);
+  const [comparing, setComparing]       = useState(false);
   const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
-  const [showSimilar, setShowSimilar] = useState(false);
+  const [showSimilar, setShowSimilar]   = useState(false);
 
-  // ── Edit state ──
-  const [editVisible, setEditVisible]   = useState(false);
-  const [editName, setEditName]         = useState('');
-  const [editCategory, setEditCategory] = useState('');
-  const [saving, setSaving]             = useState(false);
-  const nameInputRef = useRef<TextInput>(null);
+  const [editVisible, setEditVisible]         = useState(false);
+  const [editName, setEditName]               = useState('');
+  const [editCategory, setEditCategory]       = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [saving, setSaving]                   = useState(false);
+  const nameInputRef    = useRef<TextInput>(null);
+  const descriptionRef  = useRef<TextInput>(null);
 
-  // ── Delete confirmation state + animation ──
   const [deleteSheetMounted, setDeleteSheetMounted] = useState(false);
   const [deleting, setDeleting]                     = useState(false);
   const sheetTranslateY = useRef(new Animated.Value(320)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
-  // ── Open edit sheet ──
   const openEdit = () => {
     setEditName(localItem?.name ?? '');
     setEditCategory(localItem?.category ?? 'Clothing');
+    setEditDescription(localItem?.description ?? '');
     setEditVisible(true);
     setTimeout(() => nameInputRef.current?.focus(), 150);
   };
 
-  // ── Delete sheet animation helpers ──
   const openDeleteSheet = () => {
     sheetTranslateY.setValue(320);
     backdropOpacity.setValue(0);
     setDeleteSheetMounted(true);
     Animated.parallel([
       Animated.spring(sheetTranslateY, {
-        toValue: 0,
-        useNativeDriver: true,
-        damping: 22,
-        stiffness: 220,
-        mass: 0.8,
+        toValue: 0, useNativeDriver: true,
+        damping: 22, stiffness: 220, mass: 0.8,
       }),
       Animated.timing(backdropOpacity, {
-        toValue: 1,
-        duration: 220,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
+        toValue: 1, duration: 220,
+        easing: Easing.out(Easing.ease), useNativeDriver: true,
       }),
     ]).start();
   };
@@ -140,50 +132,38 @@ export default function ItemDetailModal({
   const closeDeleteSheet = (onDone?: () => void) => {
     Animated.parallel([
       Animated.timing(sheetTranslateY, {
-        toValue: 320,
-        duration: 240,
-        easing: Easing.in(Easing.ease),
-        useNativeDriver: true,
+        toValue: 320, duration: 240,
+        easing: Easing.in(Easing.ease), useNativeDriver: true,
       }),
       Animated.timing(backdropOpacity, {
-        toValue: 0,
-        duration: 200,
-        easing: Easing.in(Easing.ease),
-        useNativeDriver: true,
+        toValue: 0, duration: 200,
+        easing: Easing.in(Easing.ease), useNativeDriver: true,
       }),
-    ]).start(() => {
-      setDeleteSheetMounted(false);
-      onDone?.();
-    });
+    ]).start(() => { setDeleteSheetMounted(false); onDone?.(); });
   };
 
-  // ── Save edit (optimistic) ──
   const handleSaveEdit = async () => {
     if (!localItem) return;
     const trimmedName = editName.trim();
+    const trimmedDesc = editDescription.trim();
     const updated: ClosetItem = {
       ...localItem,
       category: editCategory,
       name: trimmedName || undefined,
+      description: trimmedDesc || undefined,
     };
-
-    // Snapshot for potential revert
     const previous = localItem;
-
-    // Optimistic
     setLocalItem(updated);
     onUpdated(updated);
     setEditVisible(false);
     setSaving(true);
-
     try {
       await updateClosetItem(
         localItem.s3_key,
-        { name: trimmedName || null, category: editCategory },
+        { name: trimmedName || null, category: editCategory, description: trimmedDesc || null },
         accessToken,
       );
     } catch {
-      // Revert
       setLocalItem(previous);
       onUpdated(previous);
       Alert.alert('Error', 'Failed to save changes. Please try again.');
@@ -192,7 +172,6 @@ export default function ItemDetailModal({
     }
   };
 
-  // ── Delete (optimistic) ──
   const confirmDelete = () => {
     if (!localItem) return;
     const target = localItem;
@@ -211,18 +190,14 @@ export default function ItemDetailModal({
     });
   };
 
-  // ── Find similar ──
   const handleFindSimilar = async () => {
     if (!localItem) return;
     setComparing(true);
     setSimilarItems([]);
     setShowSimilar(false);
-
     try {
-      // Send the item's presigned URL as the query image for ANN search
       const response = await compareImages(localItem.url, accessToken, allItems.length);
       const closetByKey = Object.fromEntries(allItems.map(i => [i.s3_key, i]));
-
       const similar: SimilarItem[] = response.results
         .filter(r => r.id !== localItem.s3_key && r.score >= 0.7)
         .map(r => {
@@ -231,7 +206,6 @@ export default function ItemDetailModal({
           return { filename: other.filename, s3_key: other.s3_key, url: other.url, score: r.score };
         })
         .filter((x): x is SimilarItem => x !== null);
-
       similar.sort((a, b) => b.score - a.score);
       setSimilarItems(similar);
       setShowSimilar(true);
@@ -256,96 +230,113 @@ export default function ItemDetailModal({
 
           {/* ── Header ── */}
           <View style={styles.header}>
-            <TouchableOpacity onPress={onClose} style={styles.iconBtn} activeOpacity={0.7}>
-              <Ionicons name="close" size={18} color="#6b7280" />
-            </TouchableOpacity>
-
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {localItem.name ?? 'Item Detail'}
-            </Text>
-
-            <TouchableOpacity
-              onPress={openEdit}
-              style={styles.iconBtn}
-              activeOpacity={0.7}
-              disabled={saving || comparing}
-            >
-              {saving
-                ? <ActivityIndicator size="small" color="#10b981" />
-                : <Ionicons name="pencil-outline" size={18} color="#10b981" />
-              }
-            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Item Details</Text>
+            <View style={styles.headerRight}>
+              <TouchableOpacity
+                onPress={openEdit}
+                style={styles.iconBtn}
+                activeOpacity={0.7}
+                disabled={saving || comparing}
+              >
+                {saving
+                  ? <ActivityIndicator size="small" color="#10b981" />
+                  : <Ionicons name="pencil-outline" size={18} color="#6b7280" />
+                }
+              </TouchableOpacity>
+              <TouchableOpacity onPress={onClose} style={styles.iconBtn} activeOpacity={0.7}>
+                <Ionicons name="close" size={18} color="#6b7280" />
+              </TouchableOpacity>
+            </View>
           </View>
 
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {/* Full image */}
+
+            {/* ── Portrait image ── */}
             <View style={styles.imageContainer}>
               <Image source={{ uri: localItem.url }} style={styles.image} resizeMode="cover" />
             </View>
 
-            {/* Name block */}
-            {localItem.name ? (
-              <View style={styles.nameBlock}>
-                <Text style={styles.nameText}>{localItem.name}</Text>
-              </View>
-            ) : null}
+            <View style={styles.infoSection}>
+              {/* ── Item name ── */}
+              <Text style={styles.nameText}>
+                {localItem.name ?? 'Unnamed Item'}
+              </Text>
 
-            {/* Meta row */}
-            <View style={styles.metaRow}>
-              <View style={styles.categoryBadge}>
-                <Text style={styles.categoryText}>{localItem.category ?? 'Clothing'}</Text>
-              </View>
-              <Text style={styles.dateText}>{formatDate(localItem.uploaded_at)}</Text>
-            </View>
-
-            {/* Similarity results */}
-            {showSimilar && (
-              <View style={styles.similarSection}>
-                <Text style={styles.similarTitle}>
-                  {similarItems.length > 0
-                    ? `${similarItems.length} Similar Item${similarItems.length > 1 ? 's' : ''} Found`
-                    : 'No Similar Items Found'}
-                </Text>
-                {similarItems.length === 0 && (
-                  <View style={styles.noMatchCard}>
-                    <Text style={styles.noMatchText}>✓ This item is unique in your closet</Text>
-                  </View>
-                )}
-                {similarItems.map((sim, idx) => {
-                  const { label, color } = getSimilarityLabel(sim.score);
-                  return (
-                    <View key={idx} style={styles.similarCard}>
-                      <View style={styles.similarImageWrap}>
-                        {sim.url
-                          ? <Image source={{ uri: sim.url }} style={styles.similarImage} resizeMode="cover" />
-                          : <View style={[styles.similarImage, styles.placeholder]} />
-                        }
-                      </View>
-                      <View style={styles.similarInfo}>
-                        <Text style={[styles.simLabel, { color }]}>{label}</Text>
-                        <Text style={styles.simPct}>{Math.round(sim.score * 100)}% match</Text>
-                      </View>
+              {/* ── Category + date row ── */}
+              <View style={styles.metaRow}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagScroll}>
+                  <View style={styles.tagRow}>
+                    <View style={styles.categoryTag}>
+                      <Text style={styles.categoryTagText}>{localItem.category ?? 'Clothing'}</Text>
                     </View>
-                  );
-                })}
+                  </View>
+                </ScrollView>
               </View>
-            )}
 
-            {/* Actions */}
-            <View style={styles.actions}>
-              <Button
-                title={comparing ? 'Checking…' : showSimilar ? 'RE-RUN SIMILARITY' : 'FIND SIMILAR ITEMS'}
-                onPress={handleFindSimilar}
-                disabled={comparing || deleting}
-              />
-              <TouchableOpacity
-                style={[styles.deleteButton, (comparing || deleting) && styles.disabledButton]}
-                onPress={openDeleteSheet}
-                activeOpacity={0.85}
-                disabled={comparing || deleting}
-              >
-                <Text style={styles.deleteButtonText}>DELETE ITEM</Text>
-              </TouchableOpacity>
+              {/* ── Date added ── */}
+              <View style={styles.dateRow}>
+                <Ionicons name="calendar-outline" size={14} color="#9ca3af" />
+                <Text style={styles.dateText}>
+                  Added {formatDate(localItem.uploaded_at)}
+                </Text>
+              </View>
+
+              {/* ── Description ── */}
+              {localItem.description ? (
+                <View style={styles.descriptionBox}>
+                  <Text style={styles.descriptionText}>{localItem.description}</Text>
+                </View>
+              ) : null}
+
+              {/* ── Similarity results ── */}
+              {showSimilar && (
+                <View style={styles.similarSection}>
+                  <Text style={styles.similarTitle}>
+                    {similarItems.length > 0
+                      ? `${similarItems.length} Similar Item${similarItems.length > 1 ? 's' : ''} Found`
+                      : 'No Similar Items Found'}
+                  </Text>
+                  {similarItems.length === 0 && (
+                    <View style={styles.noMatchCard}>
+                      <Text style={styles.noMatchText}>This item is unique in your closet</Text>
+                    </View>
+                  )}
+                  {similarItems.map((sim, idx) => {
+                    const { label, color } = getSimilarityLabel(sim.score);
+                    return (
+                      <View key={idx} style={styles.similarCard}>
+                        <View style={styles.similarImageWrap}>
+                          {sim.url
+                            ? <Image source={{ uri: sim.url }} style={styles.similarImage} resizeMode="cover" />
+                            : <View style={[styles.similarImage, styles.placeholder]} />
+                          }
+                        </View>
+                        <View style={styles.similarInfo}>
+                          <Text style={[styles.simLabel, { color }]}>{label}</Text>
+                          <Text style={styles.simPct}>{Math.round(sim.score * 100)}% match</Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* ── Actions ── */}
+              <View style={styles.actions}>
+                <Button
+                  title={comparing ? 'Checking…' : showSimilar ? 'RE-RUN SIMILARITY' : 'FIND SIMILAR ITEMS'}
+                  onPress={handleFindSimilar}
+                  disabled={comparing || deleting}
+                />
+                <TouchableOpacity
+                  style={[styles.deleteButton, (comparing || deleting) && styles.disabledButton]}
+                  onPress={openDeleteSheet}
+                  activeOpacity={0.85}
+                  disabled={comparing || deleting}
+                >
+                  <Text style={styles.deleteButtonText}>DELETE ITEM</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </ScrollView>
         </SafeAreaView>
@@ -353,7 +344,6 @@ export default function ItemDetailModal({
         {/* ── Delete confirmation overlay ── */}
         {deleteSheetMounted && (
           <View style={styles.overlay}>
-            {/* Animated backdrop */}
             <Animated.View
               style={[styles.overlayBackdrop, { opacity: backdropOpacity }]}
               pointerEvents="box-only"
@@ -364,11 +354,7 @@ export default function ItemDetailModal({
                 onPress={() => closeDeleteSheet()}
               />
             </Animated.View>
-
-            {/* Animated sheet */}
-            <Animated.View
-              style={{ transform: [{ translateY: sheetTranslateY }] }}
-            >
+            <Animated.View style={{ transform: [{ translateY: sheetTranslateY }] }}>
               <SafeAreaView edges={['bottom']} style={styles.confirmSheet}>
                 <View style={styles.confirmHandle} />
                 <Text style={styles.confirmTitle}>Delete this item?</Text>
@@ -395,7 +381,7 @@ export default function ItemDetailModal({
         )}
       </View>
 
-      {/* ── Edit sheet (nested modal) ── */}
+      {/* ── Edit sheet ── */}
       <Modal
         visible={editVisible}
         animationType="slide"
@@ -409,34 +395,62 @@ export default function ItemDetailModal({
           <SafeAreaView edges={['top', 'bottom']} style={styles.flex}>
             {/* Edit header */}
             <View style={styles.editHeader}>
-              <TouchableOpacity onPress={() => setEditVisible(false)} activeOpacity={0.7}>
-                <Text style={styles.editCancelText}>Cancel</Text>
-              </TouchableOpacity>
               <Text style={styles.editTitle}>Edit Item</Text>
-              <TouchableOpacity onPress={handleSaveEdit} activeOpacity={0.7}>
-                <Text style={styles.editSaveText}>Save</Text>
+              <TouchableOpacity onPress={() => setEditVisible(false)} activeOpacity={0.7} style={styles.editCloseBtn}>
+                <Ionicons name="close" size={18} color="#6b7280" />
               </TouchableOpacity>
             </View>
 
             <ScrollView
               contentContainerStyle={styles.editScroll}
               keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
             >
-              {/* Name field */}
-              <Text style={styles.editLabel}>Name</Text>
-              <TextInput
-                ref={nameInputRef}
-                style={styles.editInput}
-                value={editName}
-                onChangeText={setEditName}
-                placeholder="e.g. Blue linen shirt"
-                placeholderTextColor="#9ca3af"
-                maxLength={60}
-                returnKeyType="done"
-              />
+              {/* Thumbnail */}
+              <View style={styles.editThumbWrap}>
+                <Image
+                  source={{ uri: localItem.url }}
+                  style={styles.editThumb}
+                  resizeMode="cover"
+                />
+              </View>
 
-              {/* Category picker */}
-              <Text style={[styles.editLabel, { marginTop: 24 }]}>Category</Text>
+              {/* Name field */}
+              <Text style={styles.editFieldLabel}>Item Name</Text>
+              <View style={styles.editInputWrap}>
+                <TextInput
+                  ref={nameInputRef}
+                  style={styles.editInput}
+                  value={editName}
+                  onChangeText={setEditName}
+                  placeholder="e.g. Blue linen shirt"
+                  placeholderTextColor="#9ca3af"
+                  maxLength={60}
+                  returnKeyType="next"
+                  onSubmitEditing={() => descriptionRef.current?.focus()}
+                />
+              </View>
+
+              {/* Description field */}
+              <Text style={[styles.editFieldLabel, { marginTop: 20 }]}>Description</Text>
+              <View style={[styles.editInputWrap, styles.editDescWrap]}>
+                <TextInput
+                  ref={descriptionRef}
+                  style={[styles.editInput, styles.editDescInput]}
+                  value={editDescription}
+                  onChangeText={setEditDescription}
+                  placeholder="e.g. Slightly oversized fit, great for layering"
+                  placeholderTextColor="#9ca3af"
+                  maxLength={200}
+                  returnKeyType="done"
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                />
+              </View>
+
+              {/* Category / Tags */}
+              <Text style={[styles.editFieldLabel, { marginTop: 24 }]}>Add tags</Text>
               <View style={styles.categoryGrid}>
                 {CATEGORY_LABELS.map((label) => {
                   const active = editCategory === label;
@@ -454,6 +468,17 @@ export default function ItemDetailModal({
                   );
                 })}
               </View>
+
+              {/* Save */}
+              <View style={styles.editActions}>
+                <TouchableOpacity
+                  style={styles.saveBtn}
+                  onPress={handleSaveEdit}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.saveBtnText}>Save Changes</Text>
+                </TouchableOpacity>
+              </View>
             </ScrollView>
           </SafeAreaView>
         </KeyboardAvoidingView>
@@ -463,11 +488,8 @@ export default function ItemDetailModal({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  flex: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  flex:      { flex: 1 },
 
   // ── Header ──
   header: {
@@ -475,92 +497,95 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#f3f4f6',
   },
   headerTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
-    textAlign: 'center',
-    marginHorizontal: 8,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#f3f4f6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // ── Scroll content ──
-  scrollContent: { paddingBottom: 48 },
-  imageContainer: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_WIDTH,
-    backgroundColor: '#f3f4f6',
-  },
-  image: { width: '100%', height: '100%' },
-
-  nameBlock: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 2,
-  },
-  nameText: {
     fontSize: 22,
     fontFamily: 'Ubuntu-Bold',
     color: '#111827',
   },
+  headerRight: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  iconBtn: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: '#f3f4f6',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: '#e5e7eb',
+  },
+
+  // ── Image ──
+  scrollContent: { paddingBottom: 48 },
+  imageContainer: {
+    width: SCREEN_WIDTH,
+    height: IMAGE_HEIGHT,
+    backgroundColor: '#f3f4f6',
+  },
+  image: { width: '100%', height: '100%' },
+
+  // ── Info section ──
+  infoSection: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
+  nameText: {
+    fontSize: 26,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    marginBottom: 14,
+  },
   metaRow: {
+    marginBottom: 10,
+  },
+  tagScroll:  { flexGrow: 0 },
+  tagRow:     { flexDirection: 'row', gap: 8 },
+  categoryTag: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#f3f4f6',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  categoryTagText: {
+    fontSize: 13,
+    fontFamily: 'Ubuntu-Medium',
+    color: '#374151',
+  },
+  dateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  categoryBadge: {
-    backgroundColor: '#dcfce7',
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: '#10b981',
-  },
-  categoryText: {
-    fontSize: 13,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#10b981',
+    gap: 6,
+    marginBottom: 24,
   },
   dateText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Ubuntu-Regular',
     color: '#9ca3af',
   },
 
   // ── Similarity ──
-  similarSection: { marginHorizontal: 24, marginTop: 24 },
+  similarSection: { marginTop: 8, marginBottom: 8 },
   similarTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontFamily: 'Ubuntu-Bold',
     color: '#111827',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   noMatchCard: {
     backgroundColor: '#f0fdf4',
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: 14,
+    padding: 18,
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: '#10b981',
     marginBottom: 8,
   },
   noMatchText: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Ubuntu-Medium',
     color: '#10b981',
   },
@@ -568,50 +593,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#f9fafb',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1.5,
-    borderColor: '#e5e7eb',
-  },
-  similarImageWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginRight: 16,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: '#e5e7eb',
   },
+  similarImageWrap: {
+    width: 72, height: 72, borderRadius: 10,
+    overflow: 'hidden', marginRight: 14,
+    borderWidth: 1, borderColor: '#e5e7eb',
+  },
   similarImage: { width: '100%', height: '100%' },
-  placeholder: { backgroundColor: '#e5e7eb' },
-  similarInfo: { flex: 1 },
-  simLabel: { fontSize: 16, fontFamily: 'Ubuntu-Bold', marginBottom: 4 },
-  simPct:   { fontSize: 14, fontFamily: 'Ubuntu-Medium', color: '#6b7280' },
+  placeholder:  { backgroundColor: '#e5e7eb' },
+  similarInfo:  { flex: 1 },
+  simLabel: { fontSize: 15, fontFamily: 'Ubuntu-Bold', marginBottom: 4 },
+  simPct:   { fontSize: 13, fontFamily: 'Ubuntu-Medium', color: '#6b7280' },
 
   // ── Actions ──
-  actions: { paddingHorizontal: 24, paddingTop: 28, gap: 12 },
+  actions: { paddingTop: 8, paddingBottom: 8, gap: 12 },
   deleteButton: {
-    paddingVertical: 22,
+    paddingVertical: 20,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 6,
     backgroundColor: '#ef4444',
+    borderBottomWidth: 4,
     borderBottomColor: '#b91c1c',
   },
   deleteButtonText: {
-    fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#ffffff',
-    letterSpacing: 1,
+    fontSize: 18, fontFamily: 'Ubuntu-Bold', color: '#ffffff', letterSpacing: 0.5,
   },
   disabledButton: { opacity: 0.5 },
 
   // ── Delete confirmation overlay ──
   overlay: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0, bottom: 0,
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     justifyContent: 'flex-end',
   },
   overlayBackdrop: {
@@ -621,134 +638,110 @@ const styles = StyleSheet.create({
   },
   confirmSheet: {
     backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 24,
-    paddingBottom: 12,
-    paddingTop: 16,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingHorizontal: 24, paddingBottom: 12, paddingTop: 16,
   },
   confirmHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
+    width: 36, height: 4, borderRadius: 2,
     backgroundColor: '#d1d5db',
-    alignSelf: 'center',
-    marginBottom: 20,
+    alignSelf: 'center', marginBottom: 20,
   },
   confirmTitle: {
-    fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
-    textAlign: 'center',
-    marginBottom: 8,
+    fontSize: 20, fontFamily: 'Ubuntu-Bold', color: '#111827',
+    textAlign: 'center', marginBottom: 8,
   },
   confirmSub: {
-    fontSize: 14,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
-    textAlign: 'center',
-    marginBottom: 24,
+    fontSize: 14, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
+    textAlign: 'center', marginBottom: 24,
   },
   confirmDeleteBtn: {
     backgroundColor: '#ef4444',
-    borderRadius: 16,
-    paddingVertical: 18,
+    borderRadius: 16, paddingVertical: 18,
     alignItems: 'center',
-    borderBottomWidth: 4,
-    borderBottomColor: '#b91c1c',
+    borderBottomWidth: 4, borderBottomColor: '#b91c1c',
     marginBottom: 12,
   },
-  confirmDeleteText: {
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#fff',
-  },
-  confirmCancelBtn: {
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  confirmCancelText: {
-    fontSize: 15,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
-  },
+  confirmDeleteText: { fontSize: 16, fontFamily: 'Ubuntu-Bold', color: '#fff' },
+  confirmCancelBtn:  { paddingVertical: 14, alignItems: 'center' },
+  confirmCancelText: { fontSize: 15, fontFamily: 'Ubuntu-Regular', color: '#6b7280' },
 
   // ── Edit sheet ──
-  editRoot: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
+  editRoot: { flex: 1, backgroundColor: '#fff' },
   editHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 18,
     borderBottomWidth: 1,
     borderBottomColor: '#f3f4f6',
   },
   editTitle: {
-    fontSize: 17,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontSize: 22, fontFamily: 'Ubuntu-Bold', color: '#111827',
   },
-  editCancelText: {
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
+  editCloseBtn: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: '#f3f4f6',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: '#e5e7eb',
   },
-  editSaveText: {
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#10b981',
+  editScroll: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 40 },
+  editThumbWrap: {
+    width: 160, height: 160, borderRadius: 16,
+    overflow: 'hidden', alignSelf: 'center',
+    marginBottom: 28, backgroundColor: '#f3f4f6',
+    borderWidth: 1, borderColor: '#e5e7eb',
   },
-  editScroll: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 40,
-  },
-  editLabel: {
-    fontSize: 13,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#6b7280',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+  editThumb: { width: '100%', height: '100%' },
+  editFieldLabel: {
+    fontSize: 13, fontFamily: 'Ubuntu-Bold', color: '#6b7280',
+    textTransform: 'uppercase', letterSpacing: 0.6,
     marginBottom: 10,
   },
+  editInputWrap: {
+    borderWidth: 1, borderColor: '#e5e7eb',
+    borderRadius: 14, backgroundColor: '#f9fafb',
+    paddingHorizontal: 16, paddingVertical: 14,
+  },
   editInput: {
-    borderWidth: 1.5,
-    borderColor: '#e5e7eb',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#111827',
-    backgroundColor: '#f9fafb',
+    fontSize: 16, fontFamily: 'Ubuntu-Regular', color: '#111827',
   },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   categoryChip: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: '#e5e7eb',
-    backgroundColor: '#f9fafb',
+    paddingHorizontal: 18, paddingVertical: 10,
+    borderRadius: 20, borderWidth: 1.5,
+    borderColor: '#e5e7eb', backgroundColor: '#f9fafb',
   },
-  categoryChipActive: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#10b981',
-  },
+  categoryChipActive: { backgroundColor: '#f0fdf4', borderColor: '#10b981' },
   categoryChipText: {
+    fontSize: 14, fontFamily: 'Ubuntu-Bold', color: '#6b7280',
+  },
+  categoryChipTextActive: { color: '#10b981' },
+  editActions: { marginTop: 32 },
+  saveBtn: {
+    backgroundColor: '#10b981',
+    borderRadius: 16, paddingVertical: 18,
+    alignItems: 'center',
+    borderBottomWidth: 4, borderBottomColor: '#059669',
+  },
+  saveBtnText: { fontSize: 16, fontFamily: 'Ubuntu-Bold', color: '#fff' },
+
+  // ── Description ──
+  descriptionBox: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 24,
+  },
+  descriptionText: {
     fontSize: 14,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#6b7280',
+    fontFamily: 'Ubuntu-Regular',
+    color: '#374151',
+    lineHeight: 21,
   },
-  categoryChipTextActive: {
-    color: '#10b981',
-  },
+  editDescWrap: { paddingVertical: 10 },
+  editDescInput: { minHeight: 80, lineHeight: 22 },
 });

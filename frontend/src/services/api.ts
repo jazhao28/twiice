@@ -29,6 +29,7 @@ export interface ClosetItem {
   thumbnail_url?: string;
   category?: string;
   name?: string;
+  description?: string;
 }
 
 export interface ClosetResponse {
@@ -36,17 +37,13 @@ export interface ClosetResponse {
   count: number;
 }
 
-export const uploadImage = async (uri: string, accessToken: string, saveToCloset: boolean = true, category: string = 'Clothing', name?: string): Promise<UploadResponse> => {
+export const uploadImage = async (uri: string, accessToken: string, saveToCloset: boolean = true, category: string = 'Clothing', name?: string, description?: string): Promise<UploadResponse> => {
   const formData = new FormData();
 
-  // Extract filename from URI
   const filename = uri.split('/').pop() || 'image.jpg';
-
-  // Determine MIME type from extension
   const extension = filename.split('.').pop()?.toLowerCase();
   const mimeType = extension === 'png' ? 'image/png' : 'image/jpeg';
 
-  // Create file object for React Native FormData
   // @ts-ignore - React Native's FormData accepts this format
   formData.append('file', {
     uri,
@@ -56,6 +53,7 @@ export const uploadImage = async (uri: string, accessToken: string, saveToCloset
   formData.append('save_to_closet', saveToCloset ? 'true' : 'false');
   formData.append('category', category);
   if (name) formData.append('name', name);
+  if (description) formData.append('description', description);
 
   try {
     const response = await fetch(`${API_BASE_URL}/upload`, {
@@ -116,6 +114,7 @@ export const getCloset = async (accessToken: string): Promise<ClosetResponse> =>
 export interface UpdateClosetItemPayload {
   name?: string | null;
   category?: string;
+  description?: string | null;
 }
 
 export const updateClosetItem = async (

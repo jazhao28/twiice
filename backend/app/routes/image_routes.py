@@ -47,13 +47,14 @@ def upload(current_user):
     save_to_closet = request.form.get('save_to_closet', 'true').lower() != 'false'
     category = request.form.get('category', 'Clothing')
     name = request.form.get('name') or None
+    description = request.form.get('description') or None
 
     try:
         from storage.aws_s3 import upload_image, download_image
         from pipeline.process_image import add_to_index
 
         image_id = uuid.uuid4().hex
-        s3_key = upload_image(file, user_id, image_id, save_to_closet=save_to_closet, category=category, name=name)
+        s3_key = upload_image(file, user_id, image_id, save_to_closet=save_to_closet, category=category, name=name, description=description)
         if not s3_key:
             return jsonify({"error": "S3 upload failed"}), 500
 
@@ -227,8 +228,8 @@ def delete_closet_item(current_user, s3_key):
 def update_closet_item(current_user, s3_key):
     """
     PATCH /closet/<s3_key>
-    Updates name and/or category for a closet item.
-    Expects JSON: { "name": "...", "category": "..." }
+    Updates name, category, and/or description for a closet item.
+    Expects JSON: { "name": "...", "category": "...", "description": "..." }
     """
     user_id = current_user["user_id"]
 
