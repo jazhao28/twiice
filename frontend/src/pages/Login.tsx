@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  Image,
+  TouchableOpacity,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { AppleSignInButton } from '../components/AppleSignInButton';
 import { verifyGoogleToken, verifyAppleToken } from '../services/api';
 import { saveAuth } from '../utils/authStorage';
+import { colors, fonts } from '../theme';
 
 interface LoginProps {
   onLoginSuccess: (user: { id: string; email: string; name: string; picture?: string }) => void;
@@ -56,7 +65,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   if (verifying) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color="#111827" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -64,6 +73,11 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.brandingArea}>
+        <Image
+          source={require('../../assets/icons/hanger-logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
         <Text style={styles.title}>twiice</Text>
         <Text style={styles.subtitle}>saving closets & the planet</Text>
       </View>
@@ -72,43 +86,75 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         <GoogleSignInButton
           onSuccess={handleGoogleSignIn}
           onError={handleError}
+          text="Log in with Google"
         />
         <AppleSignInButton
           onSuccess={handleAppleSignIn}
           onError={handleError}
+          text="Log in with Apple"
         />
+        <TouchableOpacity style={styles.createAccountBtn} activeOpacity={0.8}>
+          <Text style={styles.createAccountText}>Create an account</Text>
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
+const BUTTON_WIDTH = 354;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.background,
   },
   brandingArea: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  logo: {
+    width: 140,
+    height: 88,
+    marginBottom: 8,
+  },
   title: {
-    fontSize: 72,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
-    letterSpacing: -2,
+    fontFamily: fonts.regular,
+    fontSize: 96,
+    lineHeight: 96,
+    letterSpacing: 0.25,
+    color: colors.primary,
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
+    fontFamily: fonts.medium,
+    fontSize: 20,
+    lineHeight: 21,
+    letterSpacing: 0,
+    color: colors.primary,
     textAlign: 'center',
-    marginTop: 10,
+    marginTop: 4,
   },
   buttonArea: {
-    paddingHorizontal: 32,
-    paddingBottom: 32,
+    alignItems: 'center',
+    paddingBottom: 36,
     gap: 12,
+  },
+  createAccountBtn: {
+    width: BUTTON_WIDTH,
+    height: 56,
+    borderRadius: 10,
+    backgroundColor: colors.lightGrey,
+    paddingVertical: 20,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  createAccountText: {
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    color: colors.primary,
+    textAlign: 'center',
   },
 });

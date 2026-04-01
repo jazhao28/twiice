@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, Image, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from './Button';
+import { colors, fonts } from '../theme';
 
 interface SimilarItem {
   filename: string;
@@ -18,11 +19,11 @@ interface CompareResultsProps {
 }
 
 const getSimilarityLabel = (score: number): { label: string; color: string } => {
-  if (score >= 0.95) return { label: 'Nearly Identical', color: '#ef4444' };
-  if (score >= 0.90) return { label: 'Very Similar', color: '#f97316' };
-  if (score >= 0.85) return { label: 'Similar', color: '#f59e0b' };
-  if (score >= 0.75) return { label: 'Somewhat Similar', color: '#eab308' };
-  return { label: 'Slightly Similar', color: '#84cc16' };
+  if (score >= 0.95) return { label: 'Nearly Identical', color: colors.error };
+  if (score >= 0.90) return { label: 'Very Similar', color: colors.accent1 };
+  if (score >= 0.85) return { label: 'Similar', color: colors.primary };
+  if (score >= 0.75) return { label: 'Somewhat Similar', color: colors.accent1 };
+  return { label: 'Slightly Similar', color: colors.confirmation };
 };
 
 export default function CompareResults({ selectedImageUrl, similarItems, onClose, onDelete }: CompareResultsProps) {
@@ -96,7 +97,7 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -117,23 +118,23 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 28,
     borderWidth: 2,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
   },
   image: {
     width: '100%',
     height: '100%',
   },
   resultTitle: {
-    fontSize: 32,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontSize: 24,
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
     marginBottom: 12,
     letterSpacing: -0.5,
   },
   resultSubtitle: {
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: colors.darkGrey,
     textAlign: 'center',
     marginBottom: 8,
     lineHeight: 24,
@@ -143,19 +144,19 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
     marginBottom: 20,
   },
   similarItemCard: {
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.backgroundMuted,
     borderRadius: 18,
     padding: 18,
     marginBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
   },
   similarItemImage: {
     width: 100,
@@ -164,40 +165,40 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginRight: 18,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
   },
   similarItemInfo: {
     flex: 1,
   },
   similarityLabel: {
-    fontSize: 19,
-    fontFamily: 'Ubuntu-Bold',
+    fontSize: 16,
+    fontFamily: fonts.bold,
     marginBottom: 6,
   },
   similarityPercentage: {
-    fontSize: 15,
-    fontFamily: 'Ubuntu-Medium',
-    color: '#6b7280',
+    fontSize: 14,
+    fontFamily: fonts.medium,
+    color: colors.darkGrey,
   },
   emptyCard: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: colors.accent2,
     borderRadius: 24,
     padding: 40,
     alignItems: 'center',
     marginBottom: 20,
     borderWidth: 2,
-    borderColor: '#10b981',
+    borderColor: colors.primary,
   },
   emptyTitle: {
     fontSize: 22,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#10b981',
+    fontFamily: fonts.bold,
+    color: colors.primary,
     marginBottom: 12,
   },
   emptySubtitle: {
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: colors.darkGrey,
     textAlign: 'center',
     lineHeight: 24,
   },
@@ -207,15 +208,15 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 6,
-    backgroundColor: '#ef4444',
-    borderBottomColor: '#dc2626',
+    borderBottomWidth: 4,
+    backgroundColor: colors.error,
+    borderBottomColor: '#8B0202',
     marginBottom: 12,
   },
   deleteButtonText: {
-    fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#ffffff',
+    fontSize: 14,
+    fontFamily: fonts.bold,
+    color: colors.textOnPrimary,
     letterSpacing: 1,
   },
 });

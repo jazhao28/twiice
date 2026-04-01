@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ClosetItem, compareImages, deleteClosetItem, updateClosetItem } from '../services/api';
 import Button from './Button';
+import { colors, fonts } from '../theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const IMAGE_HEIGHT = SCREEN_WIDTH * 1.1;   // tall portrait ratio
@@ -59,11 +60,11 @@ function formatDate(dateStr: string | null | undefined): string {
 }
 
 function getSimilarityLabel(score: number): { label: string; color: string } {
-  if (score >= 0.95) return { label: 'Nearly Identical', color: '#ef4444' };
-  if (score >= 0.90) return { label: 'Very Similar',     color: '#f97316' };
-  if (score >= 0.85) return { label: 'Similar',          color: '#f59e0b' };
-  if (score >= 0.75) return { label: 'Somewhat Similar', color: '#eab308' };
-  return                     { label: 'Slightly Similar', color: '#84cc16' };
+  if (score >= 0.95) return { label: 'Nearly Identical', color: colors.error };
+  if (score >= 0.90) return { label: 'Very Similar',     color: colors.accent1 };
+  if (score >= 0.85) return { label: 'Similar',          color: colors.primary };
+  if (score >= 0.75) return { label: 'Somewhat Similar', color: colors.accent1 };
+  return                     { label: 'Slightly Similar', color: colors.confirmation };
 }
 
 export default function ItemDetailModal({
@@ -239,12 +240,12 @@ export default function ItemDetailModal({
                 disabled={saving || comparing}
               >
                 {saving
-                  ? <ActivityIndicator size="small" color="#10b981" />
-                  : <Ionicons name="pencil-outline" size={18} color="#6b7280" />
+                  ? <ActivityIndicator size="small" color={colors.primary} />
+                  : <Ionicons name="pencil-outline" size={18} color={colors.darkGrey} />
                 }
               </TouchableOpacity>
               <TouchableOpacity onPress={onClose} style={styles.iconBtn} activeOpacity={0.7}>
-                <Ionicons name="close" size={18} color="#6b7280" />
+                <Ionicons name="close" size={18} color={colors.darkGrey} />
               </TouchableOpacity>
             </View>
           </View>
@@ -275,7 +276,7 @@ export default function ItemDetailModal({
 
               {/* ── Date added ── */}
               <View style={styles.dateRow}>
-                <Ionicons name="calendar-outline" size={14} color="#9ca3af" />
+                <Ionicons name="calendar-outline" size={14} color={colors.darkGrey} />
                 <Text style={styles.dateText}>
                   Added {formatDate(localItem.uploaded_at)}
                 </Text>
@@ -397,7 +398,7 @@ export default function ItemDetailModal({
             <View style={styles.editHeader}>
               <Text style={styles.editTitle}>Edit Item</Text>
               <TouchableOpacity onPress={() => setEditVisible(false)} activeOpacity={0.7} style={styles.editCloseBtn}>
-                <Ionicons name="close" size={18} color="#6b7280" />
+                <Ionicons name="close" size={18} color={colors.darkGrey} />
               </TouchableOpacity>
             </View>
 
@@ -424,7 +425,7 @@ export default function ItemDetailModal({
                   value={editName}
                   onChangeText={setEditName}
                   placeholder="e.g. Blue linen shirt"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.darkGrey}
                   maxLength={60}
                   returnKeyType="next"
                   onSubmitEditing={() => descriptionRef.current?.focus()}
@@ -440,7 +441,7 @@ export default function ItemDetailModal({
                   value={editDescription}
                   onChangeText={setEditDescription}
                   placeholder="e.g. Slightly oversized fit, great for layering"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.darkGrey}
                   maxLength={200}
                   returnKeyType="done"
                   multiline
@@ -488,7 +489,7 @@ export default function ItemDetailModal({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
+  container: { flex: 1, backgroundColor: colors.background },
   flex:      { flex: 1 },
 
   // ── Header ──
@@ -499,12 +500,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
+    borderBottomColor: colors.lightGrey,
   },
   headerTitle: {
     fontSize: 22,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
   },
   headerRight: {
     flexDirection: 'row',
@@ -512,9 +513,9 @@ const styles = StyleSheet.create({
   },
   iconBtn: {
     width: 36, height: 36, borderRadius: 10,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.lightGrey,
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: '#e5e7eb',
+    borderWidth: 1, borderColor: colors.cardBorder,
   },
 
   // ── Image ──
@@ -522,7 +523,7 @@ const styles = StyleSheet.create({
   imageContainer: {
     width: SCREEN_WIDTH,
     height: IMAGE_HEIGHT,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.lightGrey,
   },
   image: { width: '100%', height: '100%' },
 
@@ -533,8 +534,8 @@ const styles = StyleSheet.create({
   },
   nameText: {
     fontSize: 26,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
     marginBottom: 14,
   },
   metaRow: {
@@ -546,14 +547,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.lightGrey,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
   },
   categoryTagText: {
     fontSize: 13,
-    fontFamily: 'Ubuntu-Medium',
-    color: '#374151',
+    fontFamily: fonts.medium,
+    color: colors.textPrimary,
   },
   dateRow: {
     flexDirection: 'row',
@@ -563,52 +564,52 @@ const styles = StyleSheet.create({
   },
   dateText: {
     fontSize: 13,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#9ca3af',
+    fontFamily: fonts.regular,
+    color: colors.darkGrey,
   },
 
   // ── Similarity ──
   similarSection: { marginTop: 8, marginBottom: 8 },
   similarTitle: {
     fontSize: 17,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
     marginBottom: 14,
   },
   noMatchCard: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: colors.accent2,
     borderRadius: 14,
     padding: 18,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#10b981',
+    borderColor: colors.primary,
     marginBottom: 8,
   },
   noMatchText: {
     fontSize: 14,
-    fontFamily: 'Ubuntu-Medium',
-    color: '#10b981',
+    fontFamily: fonts.medium,
+    color: colors.primary,
   },
   similarCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.backgroundMuted,
     borderRadius: 14,
     padding: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
   },
   similarImageWrap: {
     width: 72, height: 72, borderRadius: 10,
     overflow: 'hidden', marginRight: 14,
-    borderWidth: 1, borderColor: '#e5e7eb',
+    borderWidth: 1, borderColor: colors.cardBorder,
   },
   similarImage: { width: '100%', height: '100%' },
-  placeholder:  { backgroundColor: '#e5e7eb' },
+  placeholder:  { backgroundColor: colors.lightGrey },
   similarInfo:  { flex: 1 },
-  simLabel: { fontSize: 15, fontFamily: 'Ubuntu-Bold', marginBottom: 4 },
-  simPct:   { fontSize: 13, fontFamily: 'Ubuntu-Medium', color: '#6b7280' },
+  simLabel: { fontSize: 15, fontFamily: fonts.bold, marginBottom: 4 },
+  simPct:   { fontSize: 13, fontFamily: fonts.medium, color: colors.darkGrey },
 
   // ── Actions ──
   actions: { paddingTop: 8, paddingBottom: 8, gap: 12 },
@@ -617,12 +618,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ef4444',
+    backgroundColor: colors.error,
     borderBottomWidth: 4,
-    borderBottomColor: '#b91c1c',
+    borderBottomColor: '#8B0202',
   },
   deleteButtonText: {
-    fontSize: 18, fontFamily: 'Ubuntu-Bold', color: '#ffffff', letterSpacing: 0.5,
+    fontSize: 18, fontFamily: fonts.bold, color: colors.textOnPrimary, letterSpacing: 0.5,
   },
   disabledButton: { opacity: 0.5 },
 
@@ -637,36 +638,36 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
   confirmSheet: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
     paddingHorizontal: 24, paddingBottom: 12, paddingTop: 16,
   },
   confirmHandle: {
     width: 36, height: 4, borderRadius: 2,
-    backgroundColor: '#d1d5db',
+    backgroundColor: colors.darkGrey,
     alignSelf: 'center', marginBottom: 20,
   },
   confirmTitle: {
-    fontSize: 20, fontFamily: 'Ubuntu-Bold', color: '#111827',
+    fontSize: 20, fontFamily: fonts.bold, color: colors.textPrimary,
     textAlign: 'center', marginBottom: 8,
   },
   confirmSub: {
-    fontSize: 14, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
+    fontSize: 14, fontFamily: fonts.regular, color: colors.darkGrey,
     textAlign: 'center', marginBottom: 24,
   },
   confirmDeleteBtn: {
-    backgroundColor: '#ef4444',
+    backgroundColor: colors.error,
     borderRadius: 16, paddingVertical: 18,
     alignItems: 'center',
-    borderBottomWidth: 4, borderBottomColor: '#b91c1c',
+    borderBottomWidth: 4, borderBottomColor: '#8B0202',
     marginBottom: 12,
   },
-  confirmDeleteText: { fontSize: 16, fontFamily: 'Ubuntu-Bold', color: '#fff' },
+  confirmDeleteText: { fontSize: 16, fontFamily: fonts.bold, color: colors.textOnPrimary },
   confirmCancelBtn:  { paddingVertical: 14, alignItems: 'center' },
-  confirmCancelText: { fontSize: 15, fontFamily: 'Ubuntu-Regular', color: '#6b7280' },
+  confirmCancelText: { fontSize: 15, fontFamily: fonts.regular, color: colors.darkGrey },
 
   // ── Edit sheet ──
-  editRoot: { flex: 1, backgroundColor: '#fff' },
+  editRoot: { flex: 1, backgroundColor: colors.background },
   editHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -674,72 +675,72 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 18,
     borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
+    borderBottomColor: colors.lightGrey,
   },
   editTitle: {
-    fontSize: 22, fontFamily: 'Ubuntu-Bold', color: '#111827',
+    fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary,
   },
   editCloseBtn: {
     width: 36, height: 36, borderRadius: 10,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.lightGrey,
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: '#e5e7eb',
+    borderWidth: 1, borderColor: colors.cardBorder,
   },
   editScroll: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 40 },
   editThumbWrap: {
     width: 160, height: 160, borderRadius: 16,
     overflow: 'hidden', alignSelf: 'center',
-    marginBottom: 28, backgroundColor: '#f3f4f6',
-    borderWidth: 1, borderColor: '#e5e7eb',
+    marginBottom: 28, backgroundColor: colors.lightGrey,
+    borderWidth: 1, borderColor: colors.cardBorder,
   },
   editThumb: { width: '100%', height: '100%' },
   editFieldLabel: {
-    fontSize: 13, fontFamily: 'Ubuntu-Bold', color: '#6b7280',
+    fontSize: 13, fontFamily: fonts.bold, color: colors.darkGrey,
     textTransform: 'uppercase', letterSpacing: 0.6,
     marginBottom: 10,
   },
   editInputWrap: {
-    borderWidth: 1, borderColor: '#e5e7eb',
-    borderRadius: 14, backgroundColor: '#f9fafb',
+    borderWidth: 1, borderColor: colors.cardBorder,
+    borderRadius: 14, backgroundColor: colors.backgroundMuted,
     paddingHorizontal: 16, paddingVertical: 14,
   },
   editInput: {
-    fontSize: 16, fontFamily: 'Ubuntu-Regular', color: '#111827',
+    fontSize: 16, fontFamily: fonts.regular, color: colors.textPrimary,
   },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   categoryChip: {
     paddingHorizontal: 18, paddingVertical: 10,
     borderRadius: 20, borderWidth: 1.5,
-    borderColor: '#e5e7eb', backgroundColor: '#f9fafb',
+    borderColor: colors.cardBorder, backgroundColor: colors.backgroundMuted,
   },
-  categoryChipActive: { backgroundColor: '#f0fdf4', borderColor: '#10b981' },
+  categoryChipActive: { backgroundColor: colors.accent2, borderColor: colors.primary },
   categoryChipText: {
-    fontSize: 14, fontFamily: 'Ubuntu-Bold', color: '#6b7280',
+    fontSize: 14, fontFamily: fonts.bold, color: colors.darkGrey,
   },
-  categoryChipTextActive: { color: '#10b981' },
+  categoryChipTextActive: { color: colors.primary },
   editActions: { marginTop: 32 },
   saveBtn: {
-    backgroundColor: '#10b981',
+    backgroundColor: colors.primary,
     borderRadius: 16, paddingVertical: 18,
     alignItems: 'center',
-    borderBottomWidth: 4, borderBottomColor: '#059669',
+    borderBottomWidth: 4, borderBottomColor: colors.primaryDark,
   },
-  saveBtnText: { fontSize: 16, fontFamily: 'Ubuntu-Bold', color: '#fff' },
+  saveBtnText: { fontSize: 16, fontFamily: fonts.bold, color: colors.textOnPrimary },
 
   // ── Description ──
   descriptionBox: {
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.backgroundMuted,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 24,
   },
   descriptionText: {
     fontSize: 14,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#374151',
+    fontFamily: fonts.regular,
+    color: colors.textPrimary,
     lineHeight: 21,
   },
   editDescWrap: { paddingVertical: 10 },

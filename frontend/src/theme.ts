@@ -1,25 +1,41 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, TextStyle } from 'react-native';
 
-// Color palette
+/** @expo-google-fonts/roboto family names */
+export const fonts = {
+  regular: 'Roboto_400Regular',
+  medium: 'Roboto_500Medium',
+  bold: 'Roboto_700Bold',
+} as const;
+
+// Style guide — colors
 export const colors = {
-  background: '#ffffff',
-  backgroundLight: '#f9fafb',
-  card: '#f3f4f6',
-  cardBorder: '#e5e7eb',
-  primary: '#10b981',
-  primaryDark: '#059669',
-  primaryLight: '#34d399',
-  white: '#ffffff',
-  textPrimary: '#111827',
-  textSecondary: '#4b5563',
-  textTertiary: '#9ca3af',
-  error: '#ef4444',
-  errorDark: '#dc2626',
-  success: '#10b981',
+  primary: '#1C4FC4',
+  primaryDark: '#153a94',
+  accent1: '#5A85E7',
+  accent2: '#A8C2FF',
+  lightGrey: '#E4E4E4',
+  darkGrey: '#A0A0A0',
+  white: '#FFFFFF',
+  background: '#FFFFFF',
+  backgroundMuted: '#F5F5F5',
+  textPrimary: '#1a1a1a',
+  textSecondary: '#A0A0A0',
+  textOnPrimary: '#FFFFFF',
+  error: '#B50303',
+  confirmation: '#18A703',
+  cardBorder: '#E4E4E4',
   overlay: 'rgba(255, 255, 255, 0.95)',
 };
 
-// Spacing
+// Style guide — spacing (px)
+export const layout = {
+  marginHorizontal: 24,
+  marginTop: 62,
+  marginBottom: 12,
+  sectionGap: 20,
+  gridGap: 4,
+};
+
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -29,69 +45,49 @@ export const spacing = {
   xxl: 48,
 };
 
-// Border radius
 export const borderRadius = {
   sm: 8,
   md: 12,
-  lg: 16,
+  lg: 14,
   xl: 20,
-  xxl: 24,
+  pill: 999,
 };
 
-// Shadows
 export const shadows = {
   sm: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.18,
-    shadowRadius: 1.5,
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
     elevation: 2,
   },
   md: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  lg: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.1,
     shadowRadius: 6,
-    elevation: 6,
+    elevation: 4,
   },
 };
 
-// Common styles
+/** Typography scale from style guide */
+export const typography = {
+  h1: { fontFamily: fonts.bold, fontSize: 24 } satisfies TextStyle,
+  h2: { fontFamily: fonts.medium, fontSize: 20 } satisfies TextStyle,
+  h3: { fontFamily: fonts.medium, fontSize: 16 } satisfies TextStyle,
+  h4: { fontFamily: fonts.medium, fontSize: 14 } satisfies TextStyle,
+  h5: { fontFamily: fonts.bold, fontSize: 16 } satisfies TextStyle,
+  body: { fontFamily: fonts.regular, fontSize: 14 } satisfies TextStyle,
+  bodyBold: { fontFamily: fonts.bold, fontSize: 14 } satisfies TextStyle,
+  subtitle: { fontFamily: fonts.regular, fontSize: 12 } satisfies TextStyle,
+};
+
 export const commonStyles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
   },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-  },
-  imageContainer: {
-    borderRadius: borderRadius.md,
-    overflow: 'hidden',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: colors.textSecondary,
-    lineHeight: 24,
+  screenPadding: {
+    paddingHorizontal: layout.marginHorizontal,
   },
 });
-

@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet } from 'react-native';
-import { colors, spacing } from '../theme';
+import { colors, fonts, borderRadius, layout } from '../theme';
 
 interface ButtonProps {
   title: string;
@@ -15,44 +15,48 @@ export default function Button({ title, onPress, variant = 'primary', disabled =
       style={[
         styles.button,
         variant === 'primary' ? styles.primary : styles.secondary,
-        disabled && styles.disabled
+        disabled && styles.disabled,
       ]}
       onPress={onPress}
       activeOpacity={0.85}
       disabled={disabled}
     >
-      <Text style={styles.text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
+      <Text
+        style={[styles.text, variant === 'secondary' && styles.textSecondary]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
+        {title}
+      </Text>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    paddingVertical: 22,
-    paddingHorizontal: 24,
-    borderRadius: 16,
+    paddingVertical: 16,
+    paddingHorizontal: layout.marginHorizontal,
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 6,
+    minHeight: 52,
   },
   primary: {
     backgroundColor: colors.primary,
-    borderBottomColor: colors.primaryDark,
   },
   secondary: {
-    backgroundColor: colors.card,
-    borderBottomColor: '#d1d5db',
+    backgroundColor: colors.lightGrey,
   },
   disabled: {
     opacity: 0.5,
   },
   text: {
-    fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: colors.white,
-    letterSpacing: 1,
+    fontSize: 14,
+    fontFamily: fonts.bold,
+    color: colors.textOnPrimary,
+  },
+  textSecondary: {
+    color: colors.primary,
   },
 });
-
-
-

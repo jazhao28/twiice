@@ -8,31 +8,29 @@ import {
   Image,
 } from 'react-native';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
+import { colors, fonts } from '../theme';
+
+const BUTTON_WIDTH = 354;
 
 interface GoogleSignInButtonProps {
-  /** Called when ID token is successfully obtained */
   onSuccess?: (idToken: string) => void;
-  /** Called when sign-in fails */
   onError?: (error: string) => void;
-  /** Custom button text */
   text?: string;
 }
 
 export function GoogleSignInButton({
   onSuccess,
   onError,
-  text = 'Continue with Google',
+  text = 'Log in with Google',
 }: GoogleSignInButtonProps) {
   const { promptAsync, idToken, loading, error, state, reset } = useGoogleAuth();
 
-  // Handle successful authentication
   useEffect(() => {
     if (state === 'success' && idToken) {
       onSuccess?.(idToken);
     }
   }, [state, idToken, onSuccess]);
 
-  // Handle errors
   useEffect(() => {
     if (state === 'error' && error) {
       onError?.(error);
@@ -40,7 +38,7 @@ export function GoogleSignInButton({
   }, [state, error, onError]);
 
   const handlePress = async () => {
-    reset(); // Clear any previous state
+    reset();
     await promptAsync();
   };
 
@@ -52,11 +50,11 @@ export function GoogleSignInButton({
       activeOpacity={0.8}
     >
       {loading ? (
-        <ActivityIndicator size="small" color="#000" />
+        <ActivityIndicator size="small" color={colors.textOnPrimary} />
       ) : (
         <View style={styles.content}>
-          <Image 
-            source={require('../../assets/google.png')} 
+          <Image
+            source={require('../../assets/google.png')}
             style={styles.googleIcon}
             resizeMode="contain"
           />
@@ -69,14 +67,15 @@ export function GoogleSignInButton({
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: '#ebebeb',
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 14,
-    flexDirection: 'row',
+    width: BUTTON_WIDTH,
+    height: 56,
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    paddingVertical: 20,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 56,
+    gap: 10,
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -84,18 +83,17 @@ const styles = StyleSheet.create({
   content: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
   },
   googleIcon: {
     width: 20,
     height: 20,
-    marginRight: 10,
   },
   text: {
-    fontSize: 15,
-    fontFamily: 'Ubuntu-Medium',
-    color: '#111827',
+    fontSize: 14,
+    fontFamily: fonts.medium,
+    color: colors.textOnPrimary,
   },
 });
 
 export default GoogleSignInButton;
-

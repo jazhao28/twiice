@@ -11,8 +11,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { getCloset, compareImages } from '../services/api';
+import { colors, fonts } from '../theme';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -37,6 +39,8 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   const [flowState, setFlowState] = useState<FlowState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
 
   const progressAnim = useRef(new Animated.Value(0)).current;
 
@@ -66,16 +70,16 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     }
   };
 
-  const launchCamera = async () => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert('Permission Required', 'Camera access is needed');
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 1.0 });
-    if (!result.canceled && result.assets?.[0]) {
-      setSelectedImage(result.assets[0].uri);
-      setFlowState('preview');
+  const takePicture = async () => {
+    if (!cameraRef.current) return;
+    try {
+      const photo = await cameraRef.current.takePictureAsync({ quality: 1.0 });
+      if (photo?.uri) {
+        setSelectedImage(photo.uri);
+        setFlowState('preview');
+      }
+    } catch {
+      Alert.alert('Error', 'Failed to take picture. Please try again.');
     }
   };
 
@@ -126,39 +130,70 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     setSimilarItems([]);
   };
 
-  // ── Idle ─────────────────────────────────────────────────────────────────
+  // ── Idle / Camera ────────────────────────────────────────────────────────
   if (flowState === 'idle') {
-    return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.idleInner}>
-          <Text style={styles.idleTitle}>Scan an image</Text>
-          <Text style={styles.idleSubtitle}>Find out if it's already in your closet</Text>
+    // Permission not yet determined — request it
+    if (!cameraPermission) {
+      return <View style={styles.container} />;
+    }
 
-          {/* Placeholder box with viewfinder corners */}
-          <View style={styles.idlePlaceholder}>
+    // Permission denied — show fallback
+    if (!cameraPermission.granted) {
+      return (
+        <SafeAreaView style={styles.container} edges={['top']}>
+          <View style={styles.permissionInner}>
+            <Ionicons name="camera-outline" size={56} color={colors.darkGrey} style={{ marginBottom: 16 }} />
+            <Text style={styles.permissionTitle}>Camera Access Needed</Text>
+            <Text style={styles.permissionSub}>
+              Allow camera access to scan items from your closet.
+            </Text>
+            <TouchableOpacity
+              style={styles.permissionBtn}
+              onPress={requestCameraPermission}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.permissionBtnText}>Grant Access</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.permissionBtn, styles.permissionBtnSecondary]}
+              onPress={pickFromLibrary}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.permissionBtnTextSecondary}>Upload from Library</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      );
+    }
+
+    // Camera ready — full-screen live preview
+    return (
+      <View style={styles.cameraContainer}>
+        <CameraView ref={cameraRef} style={styles.camera} facing="back">
+          {/* Viewfinder corners */}
+          <View style={styles.viewfinderWrap}>
             <View style={[styles.corner, styles.cornerTL]} />
             <View style={[styles.corner, styles.cornerTR]} />
             <View style={[styles.corner, styles.cornerBL]} />
             <View style={[styles.corner, styles.cornerBR]} />
-            <Ionicons name="camera-outline" size={40} color="#c0c0c0" style={{ marginBottom: 10 }} />
-            <Text style={styles.idlePlaceholderText}>No image selected</Text>
           </View>
 
-          {/* Actions row — three-column so circle is truly screen-centered */}
-          <View style={styles.idleActions}>
+          {/* Bottom controls */}
+          <SafeAreaView edges={['bottom']} style={styles.cameraControls}>
             <TouchableOpacity style={styles.uploadBtn} onPress={pickFromLibrary} activeOpacity={0.85}>
-              <Ionicons name="image-outline" size={18} color="#374151" style={{ marginBottom: 4 }} />
-              <Text style={styles.uploadBtnText}>Upload{'\n'}an image</Text>
+              <Ionicons name="image-outline" size={22} color={colors.textOnPrimary} />
+              <Text style={styles.uploadBtnText}>Library</Text>
             </TouchableOpacity>
-            <View style={styles.cameraCenterWrap}>
-              <TouchableOpacity style={styles.cameraCircle} onPress={launchCamera} activeOpacity={0.85}>
-                <Ionicons name="camera-outline" size={34} color="#fff" />
-              </TouchableOpacity>
-            </View>
+
+            {/* Shutter button */}
+            <TouchableOpacity style={styles.shutterOuter} onPress={takePicture} activeOpacity={0.85}>
+              <View style={styles.shutterInner} />
+            </TouchableOpacity>
+
             <View style={styles.uploadBtnSpacer} />
-          </View>
-        </View>
-      </SafeAreaView>
+          </SafeAreaView>
+        </CameraView>
+      </View>
     );
   }
 
@@ -175,10 +210,10 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
           <View style={styles.previewActions}>
             <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={0.8}>
-              <Ionicons name="close" size={26} color="#fff" />
+              <Ionicons name="close" size={26} color={colors.textOnPrimary} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={0.8}>
-              <Ionicons name="checkmark" size={28} color="#fff" />
+              <Ionicons name="checkmark" size={28} color={colors.textOnPrimary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -201,7 +236,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           </View>
           <View style={styles.analyzingContent}>
             <View style={styles.analyzingSpinner}>
-              <Ionicons name="scan" size={28} color="#10b981" />
+              <Ionicons name="scan" size={28} color={colors.primary} />
             </View>
             <Text style={styles.analyzingText}>Analyzing your item...</Text>
             <Text style={styles.analyzingSubtext}>Searching your closet for matches</Text>
@@ -227,10 +262,10 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           <Image source={{ uri: selectedImage }} style={styles.resultImage} resizeMode="cover" />
           <View style={styles.resultImageNav}>
             <TouchableOpacity style={styles.navCircle} onPress={reset} activeOpacity={0.8}>
-              <Ionicons name="chevron-back" size={20} color="#374151" />
+              <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.navCircle} onPress={() => setFlowState('preview')} activeOpacity={0.8}>
-              <Ionicons name="refresh" size={18} color="#374151" />
+              <Ionicons name="refresh" size={18} color={colors.textPrimary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -239,7 +274,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         <View style={styles.resultPanel}>
           {flowState === 'error' ? (
             <View style={styles.resultSection}>
-              <Ionicons name="alert-circle" size={36} color="#ef4444" style={styles.resultIcon} />
+              <Ionicons name="alert-circle" size={36} color={colors.error} style={styles.resultIcon} />
               <Text style={styles.resultHeading}>Something went wrong</Text>
               <Text style={styles.resultBody}>{errorMessage || 'Please try again.'}</Text>
               <TouchableOpacity style={styles.primaryBtn} onPress={reset} activeOpacity={0.85}>
@@ -248,7 +283,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             </View>
           ) : hasMatch ? (
             <View style={styles.resultSection}>
-              <Ionicons name="alert-circle" size={36} color="#f59e0b" style={styles.resultIcon} />
+              <Ionicons name="alert-circle" size={36} color={colors.accent1} style={styles.resultIcon} />
               <Text style={styles.resultHeading}>{matchPct}% match</Text>
               <Text style={styles.resultBody}>
                 You already own something similar. Check your closet before buying.
@@ -264,7 +299,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                       resizeMode="cover"
                     />
                   ) : (
-                    <View style={[styles.matchThumbImage, { backgroundColor: '#e5e7eb' }]} />
+                    <View style={[styles.matchThumbImage, { backgroundColor: colors.lightGrey }]} />
                   )}
                 </View>
                 <View style={styles.matchInfo}>
@@ -287,7 +322,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             </View>
           ) : (
             <View style={styles.resultSection}>
-              <Ionicons name="checkmark-circle" size={36} color="#10b981" style={styles.resultIcon} />
+              <Ionicons name="checkmark-circle" size={36} color={colors.confirmation} style={styles.resultIcon} />
               <Text style={styles.resultHeading}>You're all clear!</Text>
               <Text style={styles.resultBody}>
                 Nothing similar in your closet. You're good to go.
@@ -313,94 +348,117 @@ const IMAGE_CARD_HEIGHT = SCREEN_HEIGHT * 0.42;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.background,
   },
 
-  // ── Idle ──────────────────────────────────────────────────────────────────
-  idleInner: {
+  // ── Camera / Idle ─────────────────────────────────────────────────────────
+  cameraContainer: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 118,
   },
-  idleTitle: {
-    fontSize: 28,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  idleSubtitle: {
-    fontSize: 14,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#9ca3af',
-    marginBottom: 20,
-  },
-  idlePlaceholder: {
+  camera: {
     flex: 1,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-    overflow: 'hidden',
+    justifyContent: 'space-between',
+  },
+  viewfinderWrap: {
+    flex: 1,
+    margin: 48,
+    position: 'relative',
   },
   corner: {
     position: 'absolute',
-    width: 22,
-    height: 22,
-    borderColor: '#10b981',
+    width: 28,
+    height: 28,
+    borderColor: colors.textOnPrimary,
   },
-  cornerTL: { top: 16, left: 16, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 4 },
-  cornerTR: { top: 16, right: 16, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 4 },
-  cornerBL: { bottom: 16, left: 16, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 4 },
-  cornerBR: { bottom: 16, right: 16, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 4 },
-  idlePlaceholderText: {
-    fontSize: 13,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#c0c0c0',
-  },
-  idleActions: {
+  cornerTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 4 },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 4 },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 4 },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 4 },
+  cameraControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    justifyContent: 'space-between',
+    paddingHorizontal: 36,
+    paddingBottom: 110,
+    paddingTop: 16,
   },
   uploadBtn: {
-    width: 100,
-    height: 86,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderBottomWidth: 4,
-    borderBottomColor: '#d1d5db',
+    width: 64,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
+    gap: 4,
   },
   uploadBtnText: {
     fontSize: 12,
-    fontFamily: 'Ubuntu-Medium',
-    color: '#374151',
-    textAlign: 'center',
-    lineHeight: 18,
+    fontFamily: fonts.medium,
+    color: colors.textOnPrimary,
   },
-  cameraCenterWrap: {
+  shutterOuter: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    borderWidth: 6,
+    borderColor: colors.textOnPrimary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shutterInner: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: colors.background,
+  },
+  uploadBtnSpacer: {
+    width: 64,
+  },
+
+  // ── Permission denied fallback ─────────────────────────────────────────────
+  permissionInner: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 40,
+    paddingBottom: 120,
+    gap: 8,
   },
-  uploadBtnSpacer: {
-    width: 100,
+  permissionTitle: {
+    fontSize: 22,
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
+    marginBottom: 4,
   },
-  cameraCircle: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    backgroundColor: '#10b981',
-    borderBottomWidth: 5,
-    borderBottomColor: '#059669',
+  permissionSub: {
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: colors.darkGrey,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 12,
+  },
+  permissionBtn: {
+    width: '100%',
+    backgroundColor: colors.primary,
+    borderRadius: 14,
+    paddingVertical: 16,
     alignItems: 'center',
-    justifyContent: 'center',
+    borderBottomWidth: 4,
+    borderBottomColor: colors.primaryDark,
+    marginBottom: 4,
+  },
+  permissionBtnSecondary: {
+    backgroundColor: colors.background,
+    borderWidth: 2,
+    borderColor: colors.cardBorder,
+    borderBottomColor: colors.darkGrey,
+  },
+  permissionBtnText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: colors.textOnPrimary,
+  },
+  permissionBtnTextSecondary: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
   },
 
   // ── Preview ────────────────────────────────────────────────────────────────
@@ -413,8 +471,8 @@ const styles = StyleSheet.create({
   },
   previewTitle: {
     fontSize: 28,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
     marginBottom: 16,
     alignSelf: 'center',
   },
@@ -424,7 +482,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
     marginBottom: 24,
-    backgroundColor: '#111827',
+    backgroundColor: colors.textPrimary,
   },
   previewImage: {
     width: '100%',
@@ -439,7 +497,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#ef4444',
+    backgroundColor: colors.error,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -447,7 +505,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#10b981',
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -480,32 +538,32 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#ecfdf5',
+    backgroundColor: colors.accent2,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   analyzingText: {
     fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
   },
   analyzingSubtext: {
     fontSize: 14,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
+    fontFamily: fonts.regular,
+    color: colors.darkGrey,
     marginBottom: 8,
   },
   progressTrack: {
     width: '100%',
     height: 6,
-    backgroundColor: '#e5e7eb',
+    backgroundColor: colors.lightGrey,
     borderRadius: 3,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#10b981',
+    backgroundColor: colors.primary,
     borderRadius: 3,
   },
 
@@ -538,7 +596,7 @@ const styles = StyleSheet.create({
   },
   resultPanel: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.background,
   },
   resultSection: {
     flex: 1,
@@ -553,15 +611,15 @@ const styles = StyleSheet.create({
   },
   resultHeading: {
     fontSize: 22,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
     textAlign: 'center',
     marginBottom: 6,
   },
   resultBody: {
     fontSize: 14,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
+    fontFamily: fonts.regular,
+    color: colors.darkGrey,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 18,
@@ -572,10 +630,10 @@ const styles = StyleSheet.create({
   matchCard: {
     width: '100%',
     flexDirection: 'row',
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.backgroundMuted,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
     padding: 14,
     marginBottom: 20,
     gap: 14,
@@ -585,7 +643,7 @@ const styles = StyleSheet.create({
     height: 88,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#e5e7eb',
+    backgroundColor: colors.lightGrey,
   },
   matchThumbImage: {
     width: '100%',
@@ -598,28 +656,28 @@ const styles = StyleSheet.create({
   },
   matchLabel: {
     fontSize: 11,
-    fontFamily: 'Ubuntu-Medium',
-    color: '#9ca3af',
+    fontFamily: fonts.medium,
+    color: colors.darkGrey,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   matchName: {
     fontSize: 16,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
     lineHeight: 22,
   },
   matchBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#fef3c7',
+    backgroundColor: colors.accent2,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   matchBadgeText: {
     fontSize: 12,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#d97706',
+    fontFamily: fonts.bold,
+    color: colors.primary,
   },
 
   // Shared buttons — Duolingo-style: solid bottom border as depth, no glow
@@ -628,34 +686,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#10b981',
+    backgroundColor: colors.primary,
     borderRadius: 14,
     paddingVertical: 16,
     marginBottom: 12,
     borderBottomWidth: 4,
-    borderBottomColor: '#059669',
+    borderBottomColor: colors.primaryDark,
   },
   primaryBtnText: {
     fontSize: 16,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#ffffff',
+    fontFamily: fonts.bold,
+    color: colors.textOnPrimary,
   },
   secondaryBtn: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.background,
     borderRadius: 14,
     paddingVertical: 16,
     borderWidth: 2,
     borderBottomWidth: 4,
-    borderColor: '#d1d5db',
-    borderBottomColor: '#9ca3af',
+    borderColor: colors.cardBorder,
+    borderBottomColor: colors.darkGrey,
   },
   secondaryBtnText: {
     fontSize: 16,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#374151',
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
   },
 });

@@ -10,12 +10,18 @@ import {
   Image,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { useFonts } from 'expo-font';
 import Login from './src/pages/Login';
 import Home from './src/pages/Home';
 import Closet from './src/pages/Closet';
 import Navbar from './src/components/Navbar';
 import { getStoredUser, getAccessToken, clearAuth } from './src/utils/authStorage';
+import {
+  useFonts,
+  Roboto_400Regular,
+  Roboto_500Medium,
+  Roboto_700Bold,
+} from '@expo-google-fonts/roboto';
+import { colors, fonts, typography, layout } from './src/theme';
 
 type Screen = 'upload' | 'closet' | 'account';
 
@@ -51,33 +57,55 @@ function AccountScreen({ user, onLogout }: { user: User | null; onLogout: () => 
 }
 
 const accountStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingHorizontal: 24 },
-  title: { fontSize: 28, fontFamily: 'Ubuntu-Bold', color: '#111827', marginTop: 12, marginBottom: 28 },
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+    paddingHorizontal: layout.marginHorizontal,
+  },
+  title: {
+    ...typography.h1,
+    color: colors.textPrimary,
+    marginTop: layout.marginBottom,
+    marginBottom: layout.sectionGap,
+  },
   card: {
-    backgroundColor: '#f9fafb', borderRadius: 20, padding: 28,
-    alignItems: 'center', borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 24,
+    backgroundColor: colors.lightGrey,
+    borderRadius: 20,
+    padding: 28,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    marginBottom: layout.sectionGap,
   },
   avatar: { width: 80, height: 80, borderRadius: 40, marginBottom: 16 },
   avatarPlaceholder: {
-    width: 80, height: 80, borderRadius: 40, backgroundColor: '#10b981',
-    alignItems: 'center', justifyContent: 'center', marginBottom: 16,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
-  avatarInitial: { fontSize: 32, fontFamily: 'Ubuntu-Bold', color: '#fff' },
-  name: { fontSize: 20, fontFamily: 'Ubuntu-Bold', color: '#111827', marginBottom: 6 },
-  email: { fontSize: 14, fontFamily: 'Ubuntu-Regular', color: '#6b7280' },
+  avatarInitial: { fontSize: 32, fontFamily: fonts.bold, color: colors.textOnPrimary },
+  name: { ...typography.h2, color: colors.textPrimary, marginBottom: 6 },
+  email: { ...typography.body, color: colors.darkGrey },
   logoutBtn: {
-    backgroundColor: '#fee2e2', borderRadius: 14, paddingVertical: 16,
-    alignItems: 'center', borderWidth: 1, borderColor: '#fca5a5',
+    backgroundColor: colors.lightGrey,
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
   },
-  logoutText: { fontSize: 15, fontFamily: 'Ubuntu-Bold', color: '#dc2626' },
+  logoutText: { fontSize: 14, fontFamily: fonts.bold, color: colors.error },
 });
 
 export default function App() {
   const [fontsLoaded] = useFonts({
-    'Ubuntu-Light': require('./assets/fonts/Ubuntu/Ubuntu-Light.ttf'),
-    'Ubuntu-Regular': require('./assets/fonts/Ubuntu/Ubuntu-Regular.ttf'),
-    'Ubuntu-Medium': require('./assets/fonts/Ubuntu/Ubuntu-Medium.ttf'),
-    'Ubuntu-Bold': require('./assets/fonts/Ubuntu/Ubuntu-Bold.ttf'),
+    Roboto_400Regular,
+    Roboto_500Medium,
+    Roboto_700Bold,
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -142,7 +170,7 @@ export default function App() {
       <SafeAreaProvider>
         <View style={[styles.container, styles.centerContent]}>
           <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-          <ActivityIndicator size="large" color="#10b981" />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
       </SafeAreaProvider>
@@ -164,10 +192,12 @@ export default function App() {
     <SafeAreaProvider>
       <View style={styles.container}>
         <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-        {/* All screens stay mounted; display:'none' hides without unmounting */}
-        <View style={[styles.screen, screen !== 'upload' && styles.hidden]}>
-          <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
-        </View>
+        {/* Home/camera is unmounted when not active so the camera releases properly */}
+        {screen === 'upload' ? (
+          <View style={styles.screen}>
+            <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
+          </View>
+        ) : null}
         <View style={[styles.screen, screen !== 'closet' && styles.hidden]}>
           <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
         </View>
@@ -205,9 +235,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    color: '#9ca3af',
-    fontSize: 17,
-    marginTop: 20,
-    fontFamily: 'Ubuntu-Medium',
+    color: colors.darkGrey,
+    fontSize: 14,
+    marginTop: layout.sectionGap,
+    fontFamily: fonts.medium,
   },
 });

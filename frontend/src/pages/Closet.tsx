@@ -12,10 +12,11 @@ import { getAccessToken } from '../utils/authStorage';
 import CompareResults from '../components/CompareResults';
 import ItemDetailModal from '../components/ItemDetailModal';
 import CategoryPickerModal from '../components/CategoryPickerModal';
+import { colors, fonts, layout } from '../theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const GRID_PADDING = 12;
-const GRID_GAP     = 8;
+const GRID_PADDING = layout.marginHorizontal;
+const GRID_GAP = layout.gridGap;
 const NUM_COLS     = 3;
 const CELL_SIZE    = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (NUM_COLS - 1)) / NUM_COLS;
 const PAGE_SIZE   = 30;
@@ -219,7 +220,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   if (loading) {
     return (
       <View style={[styles.container, styles.centred]}>
-        <ActivityIndicator size="large" color="#10b981" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Loading your closet</Text>
       </View>
     );
@@ -252,8 +253,8 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
               disabled={uploading}
             >
               {uploading
-                ? <ActivityIndicator size="small" color="#10b981" />
-                : <Ionicons name="add" size={22} color="#111827" />
+                ? <ActivityIndicator size="small" color={colors.primary} />
+                : <Ionicons name="add" size={22} color={colors.textPrimary} />
               }
             </TouchableOpacity>
           </View>
@@ -265,13 +266,13 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             <TextInput
               style={styles.searchInput}
               placeholder="Search your closet"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.darkGrey}
               value={searchQuery}
               onChangeText={setSearchQuery}
               returnKeyType="search"
               clearButtonMode="while-editing"
             />
-            <Ionicons name="search" size={18} color="#9ca3af" style={styles.searchIcon} />
+            <Ionicons name="search" size={18} color={colors.darkGrey} style={styles.searchIcon} />
           </View>
         </View>
 
@@ -309,13 +310,13 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           columnWrapperStyle={styles.columnWrapper}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10b981" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="shirt-outline" size={52} color="#d1d5db" style={{ marginBottom: 16 }} />
+              <Ionicons name="shirt-outline" size={52} color={colors.lightGrey} style={{ marginBottom: 16 }} />
               <Text style={styles.emptyTitle}>
                 {searchQuery || activeCategory !== 'All' ? 'No items found' : 'Your closet is empty'}
               </Text>
@@ -328,7 +329,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           }
           ListFooterComponent={
             visibleCount < items.length
-              ? <ActivityIndicator style={{ marginVertical: 16 }} color="#10b981" />
+              ? <ActivityIndicator style={{ marginVertical: 16 }} color={colors.primary} />
               : null
           }
         />
@@ -338,7 +339,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       {comparing && (
         <View style={styles.comparingOverlay}>
           <View style={styles.comparingContent}>
-            <ActivityIndicator size="large" color="#10b981" />
+            <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.comparingText}>Comparing</Text>
             <Text style={styles.comparingSubtext}>Finding similar items…</Text>
           </View>
@@ -393,12 +394,15 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
+  container: { flex: 1, backgroundColor: colors.background },
   flex:      { flex: 1 },
   centred:   { justifyContent: 'center', alignItems: 'center' },
 
   loadingText: {
-    marginTop: 16, fontSize: 16, color: '#9ca3af', fontFamily: 'Ubuntu-Medium',
+    marginTop: 16,
+    fontSize: 14,
+    color: colors.darkGrey,
+    fontFamily: fonts.medium,
   },
 
   // ── Header ──
@@ -406,43 +410,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: layout.marginHorizontal,
     paddingTop: 8,
     paddingBottom: 16,
   },
   title: {
-    fontSize: 32, fontFamily: 'Ubuntu-Bold', color: '#111827',
+    fontSize: 24,
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
   },
   headerActions: {
     flexDirection: 'row', gap: 8,
   },
   headerIconBtn: {
-    width: 40, height: 40, borderRadius: 12,
-    backgroundColor: '#f3f4f6',
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: '#e5e7eb',
-    borderBottomWidth: 3, borderBottomColor: '#d1d5db',
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.lightGrey,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
   },
   headerIconBtnDisabled: { opacity: 0.5 },
 
   // ── Search ──
   searchRow: {
-    paddingHorizontal: 20,
-    marginBottom: 12,
+    paddingHorizontal: layout.marginHorizontal,
+    marginBottom: layout.marginBottom,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.lightGrey,
     borderRadius: 14,
     paddingHorizontal: 14,
     height: 44,
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#111827',
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: colors.textPrimary,
   },
   searchIcon: { marginLeft: 6 },
 
@@ -453,7 +462,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   filterRow: {
-    paddingHorizontal: 20,
+    paddingHorizontal: layout.marginHorizontal,
     gap: 8,
     alignItems: 'center',
   },
@@ -461,22 +470,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.lightGrey,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
     alignSelf: 'flex-start',
   },
   filterChipActive: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#10b981',
+    backgroundColor: colors.accent2,
+    borderColor: colors.primary,
   },
   filterChipText: {
-    fontSize: 13,
-    fontFamily: 'Ubuntu-Medium',
-    color: '#6b7280',
+    fontSize: 12,
+    fontFamily: fonts.medium,
+    color: colors.darkGrey,
   },
   filterChipTextActive: {
-    color: '#10b981',
+    color: colors.primary,
   },
 
   // ── Grid ──
@@ -489,12 +498,12 @@ const styles = StyleSheet.create({
   gridCell: {
     width: CELL_SIZE,
     height: CELL_SIZE,
-    backgroundColor: '#e5e7eb',
+    backgroundColor: colors.lightGrey,
     marginBottom: GRID_GAP,
     borderRadius: 10,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.cardBorder,
   },
   cellImage: { width: '100%', height: '100%' },
 
@@ -503,17 +512,27 @@ const styles = StyleSheet.create({
     paddingTop: 80, alignItems: 'center', paddingHorizontal: 40,
   },
   emptyTitle: {
-    fontSize: 20, fontFamily: 'Ubuntu-Bold', color: '#111827', marginBottom: 8, textAlign: 'center',
+    fontSize: 20,
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
+    marginBottom: 8,
+    textAlign: 'center',
   },
   emptySubtitle: {
-    fontSize: 15, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
-    textAlign: 'center', lineHeight: 22,
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: colors.darkGrey,
+    textAlign: 'center',
+    lineHeight: 22,
   },
   retryBtn: {
-    marginTop: 20, paddingHorizontal: 24, paddingVertical: 12,
-    backgroundColor: '#10b981', borderRadius: 12,
+    marginTop: 20,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    backgroundColor: colors.primary,
+    borderRadius: 12,
   },
-  retryText: { fontSize: 15, fontFamily: 'Ubuntu-Bold', color: '#fff' },
+  retryText: { fontSize: 14, fontFamily: fonts.bold, color: colors.textOnPrimary },
 
   // ── Comparing overlay ──
   comparingOverlay: {
@@ -523,9 +542,15 @@ const styles = StyleSheet.create({
   },
   comparingContent: { alignItems: 'center' },
   comparingText: {
-    fontSize: 22, fontFamily: 'Ubuntu-Bold', color: '#111827', marginTop: 20,
+    fontSize: 20,
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
+    marginTop: 20,
   },
   comparingSubtext: {
-    fontSize: 15, fontFamily: 'Ubuntu-Regular', color: '#6b7280', marginTop: 8,
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: colors.darkGrey,
+    marginTop: 8,
   },
 });
