@@ -14,7 +14,14 @@ import Login from './src/pages/Login';
 import Home from './src/pages/Home';
 import Closet from './src/pages/Closet';
 import Navbar from './src/components/Navbar';
-import { getStoredUser, getAccessToken, clearAuth } from './src/utils/authStorage';
+import Onboarding from './src/pages/Onboarding';
+import {
+  getStoredUser,
+  getAccessToken,
+  clearAuth,
+  getHasSeenOnboarding,
+  setHasSeenOnboarding,
+} from './src/utils/authStorage';
 import {
   useFonts,
   Roboto_400Regular,
@@ -113,6 +120,8 @@ export default function App() {
   const [accessToken, setAccessToken] = useState<string>('');
   const [screen, setScreen] = useState<Screen>('upload');
   const [isLoading, setIsLoading] = useState(true);
+  // null = still loading from storage; false = show onboarding; true = skip
+  const [hasSeenOnboarding, setHasSeenOnboardingState] = useState<boolean | null>(null);
 
   useEffect(() => {
     checkAuth();
@@ -120,10 +129,12 @@ export default function App() {
 
   const checkAuth = async () => {
     try {
-      const [storedUser, storedToken] = await Promise.all([
+      const [storedUser, storedToken, seenOnboarding] = await Promise.all([
         getStoredUser(),
         getAccessToken(),
+        getHasSeenOnboarding(),
       ]);
+      setHasSeenOnboardingState(seenOnboarding);
       if (storedUser && storedToken) {
         setUser(storedUser);
         setAccessToken(storedToken);
@@ -131,9 +142,16 @@ export default function App() {
       }
     } catch (error) {
       console.error('Auto-login failed:', error);
+      // Ensure we never stay stuck on the loading screen
+      setHasSeenOnboardingState(false);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleOnboardingComplete = async () => {
+    await setHasSeenOnboarding();
+    setHasSeenOnboardingState(true);
   };
 
   const handleLoginSuccess = (userData: User) => {
@@ -165,13 +183,24 @@ export default function App() {
     );
   };
 
-  if (isLoading || !fontsLoaded) {
+  if (isLoading || !fontsLoaded || hasSeenOnboarding === null) {
     return (
       <SafeAreaProvider>
         <View style={[styles.container, styles.centerContent]}>
           <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loadingText}>Loading...</Text>
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
+  if (!hasSeenOnboarding) {
+    return (
+      <SafeAreaProvider>
+        <View style={styles.container}>
+          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+          <Onboarding onComplete={handleOnboardingComplete} />
         </View>
       </SafeAreaProvider>
     );
