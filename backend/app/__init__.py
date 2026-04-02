@@ -5,6 +5,9 @@ from .routes.image_routes import image_bp
 from .routes.health_check import health_bp
 from .routes.auth_routes import auth_bp
 
+# Import embedding loader
+from backend.embeddings.extractor import load_model
+
 def create_app() -> Flask:
 
     app = Flask(__name__)
@@ -21,6 +24,13 @@ def create_app() -> Flask:
 
     app.config["UPLOAD_FOLDER"] = upload_folder
     app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16MB max file size
+
+    # Preload CLIP model at startup (avoids first-request delay)
+    try:
+        load_model()
+        print("CLIP model loaded successfully at startup.")
+    except Exception as e:
+        print(f"Warning: Failed to preload CLIP model: {e}")
 
     # Blueprints
     app.register_blueprint(image_bp)
