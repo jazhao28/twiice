@@ -18,10 +18,11 @@ import Onboarding from './src/pages/Onboarding';
 import {
   getStoredUser,
   getAccessToken,
-  clearAuth,
   getHasSeenOnboarding,
   setHasSeenOnboarding,
+  clearAuth, // Re-exporting if needed, but we already have it
 } from './src/utils/authStorage';
+import * as SecureStore from 'expo-secure-store';
 import {
   useFonts,
   Roboto_400Regular,
@@ -39,7 +40,7 @@ interface User {
   picture?: string;
 }
 
-function AccountScreen({ user, onLogout }: { user: User | null; onLogout: () => void }) {
+function AccountScreen({ user, onLogout, onResetOnboarding }: { user: User | null; onLogout: () => void; onResetOnboarding: () => void }) {
   return (
     <SafeAreaView style={accountStyles.container} edges={['top']}>
       <Text style={accountStyles.title}>Account</Text>
@@ -58,6 +59,10 @@ function AccountScreen({ user, onLogout }: { user: User | null; onLogout: () => 
       </View>
       <TouchableOpacity style={accountStyles.logoutBtn} onPress={onLogout} activeOpacity={0.8}>
         <Text style={accountStyles.logoutText}>Sign Out</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity style={accountStyles.resetBtn} onPress={onResetOnboarding} activeOpacity={0.8}>
+        <Text style={accountStyles.resetText}>Debug: Reset App & Onboarding</Text>
       </TouchableOpacity>
     </SafeAreaView>
   );
@@ -106,6 +111,16 @@ const accountStyles = StyleSheet.create({
     borderColor: colors.cardBorder,
   },
   logoutText: { fontSize: 14, fontFamily: fonts.bold, color: colors.error },
+  resetBtn: {
+    backgroundColor: colors.background,
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    marginTop: 12,
+  },
+  resetText: { fontSize: 14, fontFamily: fonts.medium, color: colors.darkGrey },
 });
 
 export default function App() {
@@ -183,6 +198,29 @@ export default function App() {
     );
   };
 
+  const handleResetOnboarding = async () => {
+    Alert.alert(
+      'Reset App',
+      'This will clear your login and show the onboarding screens again. Are you sure?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset',
+          style: 'destructive',
+          onPress: async () => {
+             await clearAuth();
+             await SecureStore.deleteItemAsync('hasSeenOnboarding');
+             setIsAuthenticated(false);
+             setUser(null);
+             setAccessToken('');
+             setScreen('upload');
+             setHasSeenOnboardingState(false);
+          }
+        }
+      ]
+    );
+  };
+
   if (isLoading || !fontsLoaded || hasSeenOnboarding === null) {
     return (
       <SafeAreaProvider>
@@ -231,7 +269,7 @@ export default function App() {
           <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
         </View>
         <View style={[styles.screen, screen !== 'account' && styles.hidden]}>
-          <AccountScreen user={user} onLogout={handleLogout} />
+          <AccountScreen user={user} onLogout={handleLogout} onResetOnboarding={handleResetOnboarding} />
         </View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />

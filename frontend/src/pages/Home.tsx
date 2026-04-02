@@ -166,56 +166,59 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
       );
     }
 
-    // Camera ready — full-screen live preview
+    // Camera ready — designed layout
     return (
-      <View style={styles.cameraContainer}>
-        <CameraView ref={cameraRef} style={styles.camera} facing="back">
-          {/* Viewfinder corners */}
-          <View style={styles.viewfinderWrap}>
-            <View style={[styles.corner, styles.cornerTL]} />
-            <View style={[styles.corner, styles.cornerTR]} />
-            <View style={[styles.corner, styles.cornerBL]} />
-            <View style={[styles.corner, styles.cornerBR]} />
-          </View>
+      <SafeAreaView style={styles.cameraPage} edges={['top']}>
+        {/* Title */}
+        <Text style={styles.scanTitle}>Scan an image</Text>
 
-          {/* Bottom controls */}
-          <SafeAreaView edges={['bottom']} style={styles.cameraControls}>
-            <TouchableOpacity style={styles.uploadBtn} onPress={pickFromLibrary} activeOpacity={0.85}>
-              <Ionicons name="image-outline" size={22} color={colors.textOnPrimary} />
-              <Text style={styles.uploadBtnText}>Library</Text>
-            </TouchableOpacity>
+        {/* Viewfinder */}
+        <View style={styles.viewfinderContainer}>
+          <CameraView ref={cameraRef} style={styles.viewfinderCamera} facing="back" />
+          <View style={[styles.scannerCorner, styles.topLeft]} />
+          <View style={[styles.scannerCorner, styles.topRight]} />
+          <View style={[styles.scannerCorner, styles.bottomLeft]} />
+          <View style={[styles.scannerCorner, styles.bottomRight]} />
+        </View>
 
-            {/* Shutter button */}
-            <TouchableOpacity style={styles.shutterOuter} onPress={takePicture} activeOpacity={0.85}>
-              <View style={styles.shutterInner} />
-            </TouchableOpacity>
+        {/* Bottom controls: library | shutter | spacer */}
+        <View style={styles.cameraControls}>
+          {/* Library icon — 68 × 68 */}
+          <TouchableOpacity style={styles.libraryBtn} onPress={pickFromLibrary} activeOpacity={0.8}>
+            <Ionicons name="image-outline" size={44} color={colors.lightGrey} />
+          </TouchableOpacity>
 
-            <View style={styles.uploadBtnSpacer} />
-          </SafeAreaView>
-        </CameraView>
-      </View>
+          {/* Shutter — 93 × 93 */}
+          <TouchableOpacity style={styles.shutterOuter} onPress={takePicture} activeOpacity={0.85}>
+            <View style={styles.shutterInner} />
+          </TouchableOpacity>
+
+          {/* Spacer to balance the row */}
+          <View style={styles.controlSpacer} />
+        </View>
+      </SafeAreaView>
     );
   }
 
   // ── Preview ───────────────────────────────────────────────────────────────
   if (flowState === 'preview' && selectedImage) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.previewInner}>
-          <Text style={styles.previewTitle}>Preview</Text>
+      <SafeAreaView style={styles.cameraPage} edges={['top']}>
+        <Text style={styles.scanTitle}>Preview</Text>
 
-          <View style={styles.previewImageWrap}>
-            <Image source={{ uri: selectedImage }} style={styles.previewImage} resizeMode="contain" />
-          </View>
+        <View style={styles.viewfinderContainer}>
+          <Image source={{ uri: selectedImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
+          <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
+          <Image source={{ uri: selectedImage }} style={styles.previewImage} resizeMode="contain" />
+        </View>
 
-          <View style={styles.previewActions}>
-            <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={0.8}>
-              <Ionicons name="close" size={26} color={colors.textOnPrimary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={0.8}>
-              <Ionicons name="checkmark" size={28} color={colors.textOnPrimary} />
-            </TouchableOpacity>
-          </View>
+        <View style={styles.previewControls}>
+          <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={0.8}>
+            <Ionicons name="close" size={48} color={colors.textOnPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={0.8}>
+            <Ionicons name="checkmark" size={48} color={colors.textOnPrimary} />
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
@@ -231,18 +234,13 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.analyzingContainer}>
           <View style={styles.analyzingImageWrap}>
-            <Image source={{ uri: selectedImage }} style={styles.analyzingImage} resizeMode="cover" />
-            <View style={styles.analyzingOverlay} />
+            <Image source={{ uri: selectedImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
+            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
+            <Image source={{ uri: selectedImage }} style={styles.analyzingImage} resizeMode="contain" />
           </View>
-          <View style={styles.analyzingContent}>
-            <View style={styles.analyzingSpinner}>
-              <Ionicons name="scan" size={28} color={colors.primary} />
-            </View>
-            <Text style={styles.analyzingText}>Analyzing your item...</Text>
-            <Text style={styles.analyzingSubtext}>Searching your closet for matches</Text>
-            <View style={styles.progressTrack}>
-              <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
-            </View>
+          <Text style={styles.analyzingText}>Analyzing...</Text>
+          <View style={styles.progressTrack}>
+            <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
           </View>
         </View>
       </SafeAreaView>
@@ -352,63 +350,95 @@ const styles = StyleSheet.create({
   },
 
   // ── Camera / Idle ─────────────────────────────────────────────────────────
-  cameraContainer: {
+  cameraPage: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    paddingTop: 24,
+    paddingBottom: 110,
+  },
+  scanTitle: {
+    fontSize: 24,
+    fontFamily: fonts.bold,
+    color: colors.primary,
+    alignSelf: 'center',
+    marginBottom: 36,
+  },
+  viewfinderContainer: {
+    width: SCREEN_WIDTH - 24,
+    height: 530,
+    borderWidth: 1,
+    borderColor: '#000000',
+    overflow: 'hidden',
+  },
+  viewfinderCamera: {
     flex: 1,
   },
-  camera: {
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  viewfinderWrap: {
-    flex: 1,
-    margin: 48,
-    position: 'relative',
-  },
-  corner: {
+  scannerCorner: {
     position: 'absolute',
-    width: 28,
-    height: 28,
-    borderColor: colors.textOnPrimary,
+    width: 40,
+    height: 40,
+    borderColor: '#FFFFFF',
   },
-  cornerTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 4 },
-  cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 4 },
-  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 4 },
-  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 4 },
+  topLeft: {
+    top: 32,
+    left: 32,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+  },
+  topRight: {
+    top: 32,
+    right: 32,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+  },
+  bottomLeft: {
+    bottom: 32,
+    left: 32,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+  },
+  bottomRight: {
+    bottom: 32,
+    right: 32,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+  },
   cameraControls: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 36,
-    paddingBottom: 110,
-    paddingTop: 16,
+    width: SCREEN_WIDTH,
+    paddingHorizontal: 40,
   },
-  uploadBtn: {
-    width: 64,
+  libraryBtn: {
+    width: 68,
+    height: 68,
     alignItems: 'center',
-    gap: 4,
-  },
-  uploadBtnText: {
-    fontSize: 12,
-    fontFamily: fonts.medium,
-    color: colors.textOnPrimary,
+    justifyContent: 'center',
+    borderWidth: 4,
+    borderColor: colors.lightGrey,
+    borderRadius: 10,
   },
   shutterOuter: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    borderWidth: 6,
-    borderColor: colors.textOnPrimary,
+    width: 93,
+    height: 93,
+    borderRadius: 46.5,
+    borderWidth: 5,
+    borderColor: colors.darkGrey,
     alignItems: 'center',
     justifyContent: 'center',
   },
   shutterInner: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: colors.background,
+    width: 73,
+    height: 73,
+    borderRadius: 36.5,
+    backgroundColor: colors.lightGrey,
   },
-  uploadBtnSpacer: {
-    width: 64,
+  controlSpacer: {
+    width: 68,
+    height: 68,
   },
 
   // ── Permission denied fallback ─────────────────────────────────────────────
@@ -462,49 +492,30 @@ const styles = StyleSheet.create({
   },
 
   // ── Preview ────────────────────────────────────────────────────────────────
-  previewInner: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 122,
-    alignItems: 'center',
-  },
-  previewTitle: {
-    fontSize: 28,
-    fontFamily: fonts.bold,
-    color: colors.textPrimary,
-    marginBottom: 16,
-    alignSelf: 'center',
-  },
-  previewImageWrap: {
-    flex: 1,
-    width: '100%',
-    borderRadius: 20,
-    overflow: 'hidden',
-    marginBottom: 24,
-    backgroundColor: colors.textPrimary,
-  },
   previewImage: {
     width: '100%',
     height: '100%',
   },
-  previewActions: {
+  previewControls: {
+    flex: 1,
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 40,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: SCREEN_WIDTH,
+    paddingHorizontal: 54, // Slight inset to align buttons below outer edges
   },
   cancelCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.error,
+    width: 93,
+    height: 93,
+    borderRadius: 46.5,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   confirmCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 93,
+    height: 93,
+    borderRadius: 46.5,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -513,58 +524,38 @@ const styles = StyleSheet.create({
   // ── Analyzing ──────────────────────────────────────────────────────────────
   analyzingContainer: {
     flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 110,
+    gap: 20,
   },
   analyzingImageWrap: {
-    height: IMAGE_CARD_HEIGHT,
-    position: 'relative',
+    width: 276,
+    height: 222,
+    borderWidth: 1,
+    borderColor: '#000000',
+    overflow: 'hidden',
   },
   analyzingImage: {
     width: '100%',
     height: '100%',
   },
-  analyzingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-  },
-  analyzingContent: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 40,
-    paddingBottom: 100,
-    gap: 12,
-  },
-  analyzingSpinner: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.accent2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
   analyzingText: {
     fontSize: 20,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
-  },
-  analyzingSubtext: {
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    color: colors.darkGrey,
-    marginBottom: 8,
+    color: colors.primary,
   },
   progressTrack: {
-    width: '100%',
-    height: 6,
-    backgroundColor: colors.lightGrey,
-    borderRadius: 3,
+    width: 320,
+    height: 18,
+    backgroundColor: colors.accent2,
+    borderRadius: 9,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     backgroundColor: colors.primary,
-    borderRadius: 3,
+    borderRadius: 9,
   },
 
   // ── Results ────────────────────────────────────────────────────────────────
