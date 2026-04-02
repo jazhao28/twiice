@@ -1,10 +1,15 @@
 """
-Per-user ANN index using FAISS HNSW for clothing similarity search.
+Per-user ANN index using FAISS FlatIP (exact inner-product) for clothing
+similarity search.
 
 Supports mixed queries: both CLIP image embeddings and CLIP text embeddings
 live in the same 512-dimensional vector space, so they can be added and
 queried interchangeably. A text query like "red dress" will find visually
 similar image embeddings, and vice versa.
+
+Uses IndexFlatIP (brute-force inner product) instead of HNSW because per-user
+closets are small enough that exact search is fast, and FlatIP supports hard
+deletion via remove_ids().
 """
 
 import faiss
@@ -23,13 +28,15 @@ DEFAULT_MODEL_ID = "clip_vit_b32_openai"
 
 class UserIndex:
     """
-    HNSW index that each user has.
+    Flat inner-product index that each user has.
 
     Stores both image and text embeddings in the same FAISS index
     (CLIP maps both modalities to the same vector space).
 
     Each index has a companion .meta.json file tracking version,
     model info, and timestamps for safe rebuilds.
+
+    Uses IndexFlatIP for exact search with hard-delete support.
     """
 
     def __init__(
@@ -38,9 +45,6 @@ class UserIndex:
         index_path: str,
         dimension: int = DEFAULT_DIMENSION,
         model_id: str = DEFAULT_MODEL_ID,
-        M: int = 32,
-        ef_construction: int = 128,
-        ef_search: int = 64,
     ):
         self.user_id = user_id
         self.index_path = index_path
@@ -48,13 +52,8 @@ class UserIndex:
         self.dimension = dimension
         self.model_id = model_id
 
-        self.M = M
-        self.ef_construction = ef_construction
-        self.ef_search = ef_search
-
         self._lock = threading.RLock()
         self._version = 0
-        self._deleted_ids: set = set()
 
         if not self._load_index():
             self._init_index()
@@ -63,14 +62,8 @@ class UserIndex:
     # ── Index lifecycle ──────────────────────────────────────────
 
     def _init_index(self):
-        """Initialize a fresh HNSW index with inner-product metric."""
-        base_index = faiss.IndexHNSWFlat(
-            self.dimension,
-            self.M,
-            faiss.METRIC_INNER_PRODUCT,
-        )
-        base_index.hnsw.efConstruction = self.ef_construction
-        base_index.hnsw.efSearch = self.ef_search
+        """Initialize a fresh FlatIP index with inner-product metric."""
+        base_index = faiss.IndexFlatIP(self.dimension)
         self.index = faiss.IndexIDMap(base_index)
 
     def _load_index(self) -> bool:
@@ -85,10 +78,15 @@ class UserIndex:
                 return False
             if meta.get("model_id") != self.model_id:
                 return False
+            # Reject legacy HNSW indexes — require FlatIP
+            if meta.get("index_type") != "flat_ip":
+                return False
             self._version = meta.get("version", 1)
-            self._deleted_ids = set(meta.get("deleted_ids", []))
 
-        self.index = faiss.read_index(self.index_path)
+        try:
+            self.index = faiss.read_index(self.index_path)
+        except Exception:
+            return False
         return True
 
     def save_index(self):
@@ -103,7 +101,7 @@ class UserIndex:
 
         Builds a new index in memory, writes to a temp file, then renames
         over the old file so readers never see a half-written index.
-        Clears all tombstones since the rebuild already excludes deleted items.
+        Used when the embedding model changes and all vectors need re-encoding.
         """
         with self._lock:
             # Build new index in memory
@@ -117,9 +115,6 @@ class UserIndex:
             os.makedirs(os.path.dirname(self.index_path) or ".", exist_ok=True)
             faiss.write_index(self.index, tmp_path)
             os.replace(tmp_path, self.index_path)
-
-            # Tombstones are now baked out — the rebuilt index has no deleted items
-            self._deleted_ids = set()
 
             self._version += 1
             self._write_meta()
@@ -137,8 +132,8 @@ class UserIndex:
             "version": self._version,
             "dimension": self.dimension,
             "model_id": self.model_id,
-            "embedding_count": self.size,  # active count (excludes tombstones)
-            "deleted_ids": sorted(self._deleted_ids),
+            "index_type": "flat_ip",
+            "embedding_count": self.size,
             "updated_at": time.time(),
         }
         # Read created_at from existing meta if present
@@ -192,62 +187,44 @@ class UserIndex:
         Works for both image and text query vectors — CLIP places them in
         the same space, so a text query finds similar images and vice versa.
 
-        Tombstoned IDs are silently excluded. We over-fetch from FAISS to
-        compensate so the caller still gets up to k results.
-
         Returns:
             (embedding_ids, similarity_scores) — most similar first.
         """
         with self._lock:
             vector = self._normalize(vector)
-            k = min(k, self.size)  # size excludes tombstones
+            k = min(k, self.index.ntotal)
 
             if k == 0:
                 return np.array([], dtype=np.int64), np.array([], dtype=np.float32)
 
-            # Over-fetch to account for tombstoned IDs that will be filtered out
-            fetch_k = min(self.index.ntotal, k + len(self._deleted_ids))
-            similarities, ids = self.index.search(vector, fetch_k)
+            similarities, ids = self.index.search(vector, k)
 
-            # Walk results in similarity order, skip tombstones and -1 slots
-            result_ids, result_scores = [], []
-            for id_, score in zip(ids[0], similarities[0]):
-                if id_ != -1 and id_ not in self._deleted_ids:
-                    result_ids.append(id_)
-                    result_scores.append(score)
-                    if len(result_ids) >= k:
-                        break
-
-            return np.array(result_ids, dtype=np.int64), np.array(result_scores, dtype=np.float32)
+            # Filter out -1 sentinel values (FAISS returns -1 when fewer results than k)
+            mask = ids[0] != -1
+            return ids[0][mask], similarities[0][mask]
 
     def delete_embedding(self, embedding_id: int):
         """
-        Soft delete an embedding by tombstoning it.
+        Hard-delete an embedding from the index.
 
-        The vector stays in the HNSW graph (removing it would corrupt graph
-        edges) but is excluded from all future query results. The tombstone
-        is persisted to the metadata file so it survives restarts.
-
+        Physically removes the vector via IndexIDMap.remove_ids().
         No-op if the embedding_id was never added to this index.
         """
         with self._lock:
-            # IndexIDMap.id_map holds every custom ID stored in the index.
-            # Only tombstone IDs that actually exist to keep size accurate.
-            known_ids = set(faiss.vector_to_array(self.index.id_map).tolist())
-            if embedding_id not in known_ids:
-                return
-            self._deleted_ids.add(embedding_id)
-            self._write_meta()
+            id_array = np.array([embedding_id], dtype=np.int64)
+            removed = self.index.remove_ids(id_array)
+            if removed > 0:
+                self.save_index()
 
     @property
     def size(self) -> int:
-        """Number of active (non-deleted) embeddings."""
-        return self.index.ntotal - len(self._deleted_ids)
+        """Number of embeddings in the index."""
+        return self.index.ntotal
 
     @property
     def deleted_count(self) -> int:
-        """Number of tombstoned embeddings still physically in the HNSW graph."""
-        return len(self._deleted_ids)
+        """Always 0 — FlatIP uses hard deletes, no tombstones."""
+        return 0
 
     def close(self):
         pass
@@ -266,16 +243,10 @@ class PerUserIndexManager:
         base_path: str,
         dimension: int = DEFAULT_DIMENSION,
         model_id: str = DEFAULT_MODEL_ID,
-        M: int = 32,
-        ef_construction: int = 128,
-        ef_search: int = 64,
     ):
         self.base_path = base_path
         self.dimension = dimension
         self.model_id = model_id
-        self.M = M
-        self.ef_construction = ef_construction
-        self.ef_search = ef_search
         # Cache of loaded UserIndex instances, keyed by user_id
         self._indexes: Dict[int, UserIndex] = {}
         # Lock to protect access to the _indexes cache
@@ -292,9 +263,6 @@ class PerUserIndexManager:
                     index_path=self._get_index_path(user_id),
                     dimension=self.dimension,
                     model_id=self.model_id,
-                    M=self.M,
-                    ef_construction=self.ef_construction,
-                    ef_search=self.ef_search,
                 )
             return self._indexes[user_id]
 
@@ -329,7 +297,7 @@ class PerUserIndexManager:
         return user_index.query(vector, k)
 
     def delete_embedding(self, embedding_id: int, user_id: int):
-        """Soft delete an embedding from a specific user's index."""
+        """Delete an embedding from a specific user's index."""
         user_index = self._get_or_create_index(user_id)
         user_index.delete_embedding(embedding_id)
 
