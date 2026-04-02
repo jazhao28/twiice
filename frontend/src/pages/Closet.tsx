@@ -5,6 +5,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { uploadImage, getCloset, deleteClosetItem, compareImages, ClosetItem } from '../services/api';
 import { getAccessToken } from '../utils/authStorage';
 import CompareResults from '../components/CompareResults';
+import ItemDetailModal from '../components/ItemDetailModal';
+import CategoryPickerModal from '../components/CategoryPickerModal';
 
 interface ClosetProps {
   user: { email: string; name: string } | null;
@@ -29,6 +31,10 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   const [showResults, setShowResults] = useState(false);
   const [selectedItem, setSelectedItem] = useState<ClosetItem | null>(null);
   const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
+  const [detailItem, setDetailItem] = useState<ClosetItem | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
+  const [pendingImageUri, setPendingImageUri] = useState<string | null>(null);
+  const [showCategoryPicker, setShowCategoryPicker] = useState(false);
 
   // Load closet items on mount
   useEffect(() => {
@@ -110,6 +116,16 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     setSimilarItems([]);
   };
 
+  const openDetail = (item: ClosetItem) => {
+    setDetailItem(item);
+    setShowDetail(true);
+  };
+
+  const closeDetail = () => {
+    setShowDetail(false);
+    setDetailItem(null);
+  };
+
   const handleDeleteFromResults = () => {
     if (!selectedItem) return;
     
@@ -164,9 +180,9 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     );
   };
 
+  // Step 1: pick image → store URI and open category picker
   const addItem = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
     if (permissionResult.granted === false) {
       Alert.alert('Permission Required', 'Camera roll access needed');
       return;
@@ -180,30 +196,36 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     });
 
     if (!result.canceled && result.assets && result.assets[0]) {
-      const imageUri = result.assets[0].uri;
-      
-      // Upload to backend
-      setUploading(true);
-      try {
-        const token = accessToken || await getAccessToken();
-        if (!token) {
-          Alert.alert('Error', 'Not authenticated');
-          return;
-        }
-        
-        const response = await uploadImage(imageUri, token);
-        console.log('Closet item uploaded:', response);
-        
-        // Reload closet to get updated list
-        await loadCloset();
-        
-        Alert.alert('Success', 'Item added to your closet!');
-      } catch (error) {
-        Alert.alert('Upload Failed', error instanceof Error ? error.message : 'Please try again');
-      } finally {
-        setUploading(false);
-      }
+      setPendingImageUri(result.assets[0].uri);
+      setShowCategoryPicker(true);
     }
+  };
+
+  // Step 2: category + optional name confirmed → upload
+  const handleCategoryConfirmed = async (category: string, name?: string) => {
+    if (!pendingImageUri) return;
+    setUploading(true);
+    try {
+      const token = accessToken || await getAccessToken();
+      if (!token) {
+        Alert.alert('Error', 'Not authenticated');
+        return;
+      }
+      await uploadImage(pendingImageUri, token, true, category, name);
+      await loadCloset();
+      setShowCategoryPicker(false);
+      setPendingImageUri(null);
+      Alert.alert('Success', 'Item added to your closet!');
+    } catch (error) {
+      Alert.alert('Upload Failed', error instanceof Error ? error.message : 'Please try again');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleCategoryCancel = () => {
+    setShowCategoryPicker(false);
+    setPendingImageUri(null);
   };
 
   if (loading) {
@@ -272,15 +294,28 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             </View>
           ) : (
             <View style={styles.grid}>
-              {items.map((item, index) => (
-                <TouchableOpacity 
-                  key={item.s3_key} 
+              {items.map((item) => (
+                <TouchableOpacity
+                  key={item.s3_key}
                   style={styles.gridItem}
-                  onLongPress={() => handleDeleteItem(item.s3_key)}
+                  onPress={() => openDetail(item)}
                   activeOpacity={0.8}
                 >
                   <View style={styles.itemCard}>
                     <Image source={{ uri: item.url }} style={styles.itemImage} resizeMode="cover" />
+                  </View>
+                  <View style={styles.itemMeta}>
+                    <View style={styles.categoryPill}>
+                      <Text style={styles.categoryPillText}>{item.category ?? 'Clothing'}</Text>
+                    </View>
+                    {item.name ? (
+                      <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
+                    ) : null}
+                    <Text style={styles.itemDate} numberOfLines={1}>
+                      {item.uploaded_at
+                        ? new Date(item.uploaded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                        : '—'}
+                    </Text>
                   </View>
                 </TouchableOpacity>
               ))}
@@ -333,6 +368,25 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           />
         )}
       </Modal>
+
+      {/* Item Detail Modal */}
+      <ItemDetailModal
+        item={detailItem}
+        visible={showDetail}
+        accessToken={accessToken}
+        allItems={items}
+        onClose={closeDetail}
+        onDeleted={(s3Key) => setItems(prev => prev.filter(i => i.s3_key !== s3Key))}
+      />
+
+      {/* Category Picker Modal */}
+      <CategoryPickerModal
+        visible={showCategoryPicker}
+        imageUri={pendingImageUri}
+        uploading={uploading}
+        onConfirm={handleCategoryConfirmed}
+        onCancel={handleCategoryCancel}
+      />
     </View>
   );
 }
@@ -444,6 +498,37 @@ const styles = StyleSheet.create({
   itemImage: {
     width: '100%',
     height: '100%',
+  },
+  itemMeta: {
+    paddingTop: 8,
+    paddingHorizontal: 2,
+  },
+  categoryPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#dcfce7',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: '#10b981',
+  },
+  categoryPillText: {
+    fontSize: 11,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#10b981',
+  },
+  itemName: {
+    fontSize: 12,
+    fontFamily: 'Ubuntu-Bold',
+    color: '#111827',
+    marginBottom: 2,
+    marginTop: 1,
+  },
+  itemDate: {
+    fontSize: 11,
+    fontFamily: 'Ubuntu-Regular',
+    color: '#9ca3af',
   },
   fabContainer: {
     position: 'absolute',

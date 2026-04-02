@@ -1,5 +1,5 @@
 """
-Image routes: /upload, /compare, /list-files, /delete
+Image routes: /upload, /compare, /list-files, /item/<id>, /closet, /delete
 
 Every route is @require_auth.
 Every response is clean JSON on success or { "error": "..." } on failure.
@@ -11,6 +11,7 @@ from flask import Blueprint, request, jsonify
 import base64
 import logging
 import uuid
+import os
 
 from ..utils.helpers import allowed_file
 from ..utils.auth import require_auth
@@ -33,7 +34,6 @@ def upload(current_user):
     Flow: validate → S3 upload → index into FAISS → return s3_key.
     """
     user_id = current_user["user_id"]
-    image_id = str(uuid.uuid4())
 
     if "file" not in request.files:
         return jsonify({"error": "No file part in request"}), 400
@@ -45,18 +45,26 @@ def upload(current_user):
     if not allowed_file(file.filename):
         return jsonify({"error": "File type not allowed. Use jpg, jpeg, png, or gif"}), 400
 
+    save_to_closet = request.form.get('save_to_closet', 'true').lower() != 'false'
+    category = request.form.get('category', 'Clothing')
+    name = request.form.get('name') or None
+    description = request.form.get('description') or None
+
     try:
         from backend.storage.aws_s3 import upload_image, download_image
         from backend.pipeline.process_image import add_to_index
-
-        # 1. Upload to S3 (aws_s3 returns None on failure)
-        s3_key = upload_image(file, user_id, image_id)
+        
+        image_id = uuid.uuid4().hex
+        s3_key = upload_image(file, user_id, image_id, save_to_closet=save_to_closet, category=category, name=name, description=description)
+        
         if not s3_key:
             return jsonify({"error": "S3 upload failed"}), 500
 
-        # 2. Download back and index into the user's FAISS index
-        # img_bytes = download_image(s3_key)
-        # add_to_index(user_id=user_id, s3_key=s3_key, image_bytes=img_bytes)
+        try:
+            img_bytes = download_image(s3_key)
+            add_to_index(user_id=user_id, s3_key=s3_key, image_bytes=img_bytes)
+        except Exception as index_err:
+            logger.warning("FAISS indexing failed for %s (non-fatal): %s", s3_key, index_err)
 
         return jsonify({
             "user_id": user_id,
@@ -83,7 +91,6 @@ def compare(current_user):
     """
     user_id = current_user["user_id"]
 
-    # ---- Parse k ----
     try:
         k = int(request.args.get("k", "5"))
         if k <= 0:
@@ -91,7 +98,6 @@ def compare(current_user):
     except ValueError:
         return jsonify({"error": "k must be an integer"}), 400
 
-    # ---- Accept image: multipart OR base64 JSON ----
     img_bytes = None
 
     if "file" in request.files:
@@ -112,7 +118,6 @@ def compare(current_user):
         if not allowed_file(filename):
             return jsonify({"error": "File type not allowed"}), 400
 
-        # Strip optional data-URI prefix
         if "," in b64:
             b64 = b64.split(",", 1)[1]
         try:
@@ -123,7 +128,6 @@ def compare(current_user):
     if not img_bytes:
         return jsonify({"error": "Empty image"}), 400
 
-    # ---- Run pipeline ----
     try:
         from backend.pipeline.process_image import process_image
         out = process_image(user_id=user_id, image_bytes=img_bytes, k=k)
@@ -139,21 +143,15 @@ def compare(current_user):
 # --------------------------------------------------------------------------
 # GET /list-files
 # --------------------------------------------------------------------------
-# can delete maybe?
 
 @image_bp.route("/list-files", methods=["GET"])
 @require_auth
 def list_files(current_user):
-    """
-    List all clothing images for the authenticated user.
-    Returns: { "user_id": "...", "images": [ { "s3_key", "filename", "url" }, ... ] }
-    """
     user_id = current_user["user_id"]
 
     try:
         from backend.storage.aws_s3 import list_user_images
         images = list_user_images(user_id)
-
         return jsonify({
             "user_id": user_id,
             "images": images,
@@ -189,7 +187,6 @@ def delete(current_user):
         from backend.storage.aws_s3 import delete_image
         from backend.database.supabase_client import supabase
 
-        # Fetch item to ensure ownership and get ids for index removal
         if image_id:
             res = supabase.table("closet_items") \
                 .select("image_id, s3_key") \
@@ -211,10 +208,8 @@ def delete(current_user):
         image_id = res.data["image_id"]
         s3_key = res.data["s3_key"]
 
-        # 1. Remove from FAISS index (best-effort; image may not be indexed yet)
         remove_from_index(user_id=user_id, s3_key=s3_key)
 
-        # 2. Delete from S3 + DB
         if not delete_image(user_id, image_id):
             return jsonify({"error": "Delete failed"}), 500
 
@@ -245,14 +240,12 @@ def update_item(current_user, image_id):
     try:
         from backend.database.supabase_client import supabase
         
-        # Security: Filter by both image_id and user_id to ensure ownership
         response = supabase.table("closet_items") \
             .update(data) \
             .eq("image_id", image_id) \
             .eq("user_id", user_id) \
             .execute()
 
-        # If data list is empty, the item either doesn't exist or isn't owned by this user
         if not response.data:
             return jsonify({"error": "Item not found or unauthorized"}), 404
 
@@ -261,6 +254,7 @@ def update_item(current_user, image_id):
         logger.error(f"Update failed for item {image_id}: {str(e)}")
         return jsonify({"error": "Update failed"}), 500
     
+
 # --------------------------------------------------------------------------
 # GET /closet (Pagination)
 # --------------------------------------------------------------------------
@@ -274,11 +268,9 @@ def list_closet_paginated(current_user):
     """
     user_id = current_user["user_id"]
     try:
-        # Default to page 1, size 20 if params are missing
         page = int(request.args.get("page", 1))
         page_size = int(request.args.get("page_size", 20))
         
-        # Ensure page/size are positive
         if page < 1 or page_size < 1:
             return jsonify({"error": "page and page_size must be >= 1"}), 400
             

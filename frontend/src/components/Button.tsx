@@ -21,7 +21,7 @@ export default function Button({ title, onPress, variant = 'primary', disabled =
       activeOpacity={0.85}
       disabled={disabled}
     >
-      <Text style={styles.text}>{title}</Text>
+      <Text style={styles.text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
     </TouchableOpacity>
   );
 }
@@ -29,7 +29,7 @@ export default function Button({ title, onPress, variant = 'primary', disabled =
 const styles = StyleSheet.create({
   button: {
     paddingVertical: 22,
-    paddingHorizontal: 60,
+    paddingHorizontal: 24,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
