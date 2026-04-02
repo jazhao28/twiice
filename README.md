@@ -1,71 +1,119 @@
 # ClosetLens
 
-**An AI-powered tool to help people shop more intentionally and reduce overconsumption.**
+**AI-powered mobile app helping users reduce clothing overconsumption through visual similarity detection.**
 
-ClosetLens is a mobile-friendly web application that lets users **scan their closet**, upload photos of clothing items, and—when they’re shopping—**compare a new item to what they already own**. Using image embeddings and approximate nearest neighbor (ANN) search, the app identifies items that look visually similar so users can avoid buying duplicates (or overly similar pieces).
+ClosetLens is a full-stack mobile application that allows users to digitize their wardrobe and compare new clothing items against what they already own. Using multimodal CLIP embeddings and Approximate Nearest Neighbor (ANN) search, the app detects visually and semantically similar items in real time — helping users avoid redundant purchases.
 
-Our mission is to make sustainable shopping effortless by giving people real visibility into their closets.
+Designed in Figma and built from scratch by a cross-functional engineering team.
 
-## What ClosetLens Does
+---
 
-* **Upload clothing photos** into your digital closet
-* **Automatically generate embeddings** for each item using a pretrained vision model
-* **Compare new photos** to your existing wardrobe in real time
-* **Identify visual duplicates** using ANN similarity search
-* **Organize and store items securely with AWS S3**
+## 🚀 What the App Does
 
-No more guessing whether you already own something similar—your closet becomes searchable, comparable, and smart.
+* Sign in with Apple or Google
+* Upload clothing items to a personal digital closet
+* Add category or text descriptions
+* Generate image + text embeddings using CLIP
+* Perform fast similarity search with FAISS ANN
+* Store images securely in AWS S3
+* Edit and delete items safely
+* Fully functional mobile experience (React Native + Expo)
 
-## Tech Stack
+The result: a user can photograph a potential purchase and instantly see whether they already own something similar.
 
-### **Frontend**
+---
 
-* React + Vite
-* TailwindCSS
-* Upload interface + Closet preview UI
+## 🎨 Design & UX
 
-### **Backend**
+ClosetLens was designed in **Figma** with a cohesive mobile-first design system, including:
 
-* Flask API
-* Routes for upload, compare, and file management
-* AWS S3 integration
-* Embedding generation + ANN search
+* Consistent typography and spacing scale
+* Component-based design system
+* Defined interaction states (loading, error, empty)
+* Clear similarity explanation UI
+* Structured design-to-development handoff
 
-### **Models**
+The UI was iteratively refined to balance clarity, speed, and minimal cognitive load.
 
-* Pretrained image-embedding model (e.g., CLIP / ViT)
-* ANN index (Faiss / Annoy / ScaNN) for similarity search
+---
 
-## Current Project Structure (Early Stage)
+## 🧠 Technical Highlights
 
-* Frontend + backend are connected
-* Flask routes for upload, compare, and file listing
-* Initial React screens for upload + closet view
-* Pretrained model tests completed
-* Early S3 + ANN design underway
+### Full-Stack Architecture
 
-## Roadmap (Short-Term)
+* **Frontend:** React Native (Expo), TypeScript
+* **Backend:** Flask API with layered service architecture
+* **Storage:** AWS S3 + database-backed metadata
+* **Search:** FAISS ANN index with per-user isolation
+* **Auth:** Apple + Google OAuth integration
 
-**Next:**
+### ML Integration
 
-* Finalize S3 structure and upload pipeline
-* Generate embeddings for uploaded items
-* Build first functional ANN prototype
-* Build simple “you already own something similar” comparison UI
+* Multimodal CLIP embeddings (image + text)
+* Cosine similarity scoring
+* Per-user ANN indexing
+* Real-time embedding generation + retrieval
 
-## Team
+### Engineering Practices
 
-A cross-disciplinary team students including:
+* Branch protections + structured PR workflow
+* Modular backend design (routes → services → embeddings → ANN)
+* Integration tests
+* Auth-scoped endpoints
+* Production-style error handling
 
-* Gabriel Venezia
-* Jason Zhao
-* Keren Skariah (EM)
-* Shreyans Porwal
-* Siddharth Sai
-* Wing Lai
+---
 
-Working together to build a real, production-ready AI product by May 2026.
+## 🏗 Architecture Overview
 
-## Our Why
+```
+Mobile App (React Native)
+        ↓
+Flask API (Auth + Routes)
+        ↓
+Embedding Layer (CLIP)
+        ↓
+ANN Index (FAISS)
+        ↓
+AWS S3 + Database
+```
 
-Most people can’t remember everything in their closet—and brands rely on that. ClosetLens aims to empower consumers, reduce unnecessary purchases, and make sustainability practical, not preachy.
+All operations are isolated per authenticated user.
+
+---
+
+## 📈 Current Status
+
+* Fully functional end-to-end pipeline
+* Real authentication
+* Cloud storage integration
+* Multimodal similarity search
+* Mobile-ready build via Expo
+
+Actively refining performance, UX polish, and scalability ahead of final release (Spring 2026).
+
+---
+
+## 👥 Team
+
+* Gabriel Venezia – Frontend
+* Jason Zhao – ANN / Search
+* Wing Lai – Backend / Infrastructure
+* Shreyans Porwal – Embeddings
+* Siddharth Sai – Backend Integration
+* Kaitlyn Chang – UI/UX Design
+* Keren Skariah – Engineering Manager
+
+---
+
+## 🌱 Why This Matters
+
+Fast fashion often relies on impulse and forgetfulness. ClosetLens introduces awareness into the purchasing process using applied computer vision and scalable backend engineering.
+
+This project demonstrates:
+
+* Applied ML integration in production systems
+* Real-world authentication + cloud infrastructure
+* Mobile-first UX implementation
+* Design-to-development collaboration using Figma
+* Collaborative full-stack engineering

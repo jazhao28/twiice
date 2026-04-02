@@ -500,10 +500,10 @@ class TestPerformanceSanity:
 
 
 class TestDeletion:
-    """Tests for soft delete (tombstone) behaviour on UserIndex and PerUserIndexManager."""
+    """Tests for hard delete behaviour on UserIndex and PerUserIndexManager."""
 
     def test_deleted_embedding_absent_from_query(self, user_index):
-        """Tombstoned item must not appear in query results."""
+        """Deleted item must not appear in query results."""
         known = np.ones(DIM, dtype=np.float32)
         user_index.add_embedding(embedding_id=1, vector=known)
         for i in range(2, 11):
@@ -525,17 +525,17 @@ class TestDeletion:
         user_index.delete_embedding(1)
         assert user_index.size == 8
 
-    def test_deleted_count_tracks_tombstones(self, user_index):
-        """deleted_count matches the number of tombstoned embeddings."""
+    def test_deleted_count_is_zero_after_hard_delete(self, user_index):
+        """deleted_count is always 0 with hard deletes (no tombstones)."""
         user_index.add_embeddings_batch(list(range(5)), random_vectors(5))
         assert user_index.deleted_count == 0
 
         user_index.delete_embedding(0)
         user_index.delete_embedding(2)
-        assert user_index.deleted_count == 2
+        assert user_index.deleted_count == 0
 
     def test_delete_persists_after_reload(self, temp_dir):
-        """Tombstone survives a save-and-reload cycle."""
+        """Hard delete survives a save-and-reload cycle."""
         index_path = os.path.join(temp_dir, "del_persist.index")
 
         idx1 = UserIndex(user_id=1, index_path=index_path, dimension=DIM)
@@ -545,7 +545,7 @@ class TestDeletion:
 
         idx2 = UserIndex(user_id=1, index_path=index_path, dimension=DIM)
         assert idx2.size == 4           # 5 added, 1 deleted
-        assert idx2.deleted_count == 1
+        assert idx2.deleted_count == 0  # no tombstones with hard delete
         ids, _ = idx2.query(vector=random_vector(), k=10)
         assert 2 not in ids
         idx2.close()
@@ -557,7 +557,7 @@ class TestDeletion:
         assert user_index.size == 1
 
     def test_delete_all_embeddings_returns_empty(self, user_index):
-        """Tombstoning every item causes query to return empty results."""
+        """Deleting every item causes query to return empty results."""
         user_index.add_embeddings_batch(list(range(3)), random_vectors(3))
         for i in range(3):
             user_index.delete_embedding(i)
@@ -566,8 +566,8 @@ class TestDeletion:
         assert len(ids) == 0
         assert len(scores) == 0
 
-    def test_deleted_ids_written_to_metadata(self, user_index):
-        """deleted_ids list is persisted in the .meta.json file."""
+    def test_metadata_reflects_hard_delete(self, user_index):
+        """Metadata embedding_count reflects hard deletes, no deleted_ids field."""
         user_index.add_embeddings_batch(list(range(5)), random_vectors(5))
         user_index.delete_embedding(1)
         user_index.delete_embedding(3)
@@ -575,8 +575,9 @@ class TestDeletion:
         with open(user_index._meta_path) as f:
             meta = json.load(f)
 
-        assert meta["deleted_ids"] == [1, 3]          # sorted
+        assert "deleted_ids" not in meta
         assert meta["embedding_count"] == 3            # 5 - 2
+        assert meta["index_type"] == "flat_ip"
 
     def test_delete_then_add(self, user_index):
         """After a delete, newly added embeddings still appear in results."""
@@ -590,12 +591,12 @@ class TestDeletion:
         assert 99 in ids
         assert 0 not in ids
 
-    def test_rebuild_clears_tombstones(self, user_index):
-        """After rebuild, deleted_count resets to 0 and size reflects new data."""
+    def test_rebuild_after_deletes(self, user_index):
+        """After rebuild, size reflects only the new data."""
         user_index.add_embeddings_batch(list(range(10)), random_vectors(10))
         user_index.delete_embedding(0)
         user_index.delete_embedding(1)
-        assert user_index.deleted_count == 2
+        assert user_index.size == 8  # hard deleted
 
         user_index.rebuild_index([10, 11, 12], random_vectors(3))
 
