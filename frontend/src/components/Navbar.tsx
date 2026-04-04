@@ -1,7 +1,6 @@
 import React from 'react';
-import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, Text, StyleSheet, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts } from '../theme';
 
 type Screen = 'upload' | 'closet' | 'account';
@@ -24,11 +23,10 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
           onPress={() => onChangeScreen('upload')}
           activeOpacity={0.7}
         >
-          <Feather
-            name="camera"
-            size={22}
-            color={scanActive ? '#FFFFFF' : colors.primary}
+          <Image
+            source={scanActive ? require('../../assets/icons/camera_active.png') : require('../../assets/icons/camera_inactive.png')}
             style={styles.icon}
+            resizeMode="contain"
           />
           <Text style={[styles.label, scanActive && styles.labelActive]}>Scan</Text>
         </TouchableOpacity>
@@ -38,11 +36,10 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
           onPress={() => onChangeScreen('closet')}
           activeOpacity={0.7}
         >
-          <MaterialCommunityIcons
-            name="hanger"
-            size={24}
-            color={closetActive ? '#FFFFFF' : colors.primary}
+          <Image
+            source={closetActive ? require('../../assets/icons/hanger_active.png') : require('../../assets/icons/hanger_inactive.png')}
             style={styles.icon}
+            resizeMode="contain"
           />
           <Text style={[styles.label, closetActive && styles.labelActive]}>Closet</Text>
         </TouchableOpacity>
@@ -52,17 +49,16 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
           onPress={() => onChangeScreen('account')}
           activeOpacity={0.7}
         >
-          <Feather
-            name="user"
-            size={22}
-            color={profileActive ? '#FFFFFF' : colors.primary}
-            style={styles.icon}
+          <Image
+            source={profileActive ? require('../../assets/icons/profile_active.png') : require('../../assets/icons/profile_inactive.png')}
+            style={[styles.icon, { transform: [{ scale: 0.85 }] }]}
+            resizeMode="contain"
           />
           <Text style={[styles.label, profileActive && styles.labelActive]}>Profile</Text>
         </TouchableOpacity>
       </View>
 
-      <SafeAreaView edges={['bottom']} />
+      <View style={{ height: 20 }} />
     </View>
   );
 }
@@ -100,14 +96,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   icon: {
-    // Drop resizeMode, it's for Image. 
-    // width/height not strictly necessary for vector icons, handled by 'size'
+    width: 28.18,
+    height: 28.18,
   },
   label: {
-    fontSize: 10, // Slightly smaller text since they're thin
-    fontFamily: fonts.medium,
+    fontSize: 12.33,
+    fontFamily: fonts.regular,
+    lineHeight: 14.09,
     color: colors.primary,
-    marginTop: 0,
+    marginTop: 2,
+    textAlign: 'center',
   },
   labelActive: {
     color: '#FFFFFF',

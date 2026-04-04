@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Animated,
   Dimensions,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -185,12 +186,20 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         <View style={styles.cameraControls}>
           {/* Library icon — 68 × 68 */}
           <TouchableOpacity style={styles.libraryBtn} onPress={pickFromLibrary} activeOpacity={0.8}>
-            <Ionicons name="image-outline" size={44} color={colors.lightGrey} />
+            <Image 
+              source={require('../../assets/icons/add_image_icon.png')} 
+              style={{ width: '100%', height: '100%' }} 
+              resizeMode="contain" 
+            />
           </TouchableOpacity>
 
           {/* Shutter — 93 × 93 */}
-          <TouchableOpacity style={styles.shutterOuter} onPress={takePicture} activeOpacity={0.85}>
-            <View style={styles.shutterInner} />
+          <TouchableOpacity onPress={takePicture} activeOpacity={0.85}>
+            <Image 
+              source={require('../../assets/icons/shutter.png')} 
+              style={{ width: 93, height: 93 }} 
+              resizeMode="contain" 
+            />
           </TouchableOpacity>
 
           {/* Spacer to balance the row */}
@@ -214,7 +223,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
         <View style={styles.previewControls}>
           <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={0.8}>
-            <Ionicons name="close" size={48} color={colors.textOnPrimary} />
+            <Ionicons name="close" size={48} color={colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={0.8}>
             <Ionicons name="checkmark" size={48} color={colors.textOnPrimary} />
@@ -254,86 +263,40 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     const hasMatch = similarItems.length > 0 && flowState !== 'error';
 
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        {/* Image card — fixed height, NOT full screen */}
-        <View style={styles.resultImageCard}>
-          <Image source={{ uri: selectedImage }} style={styles.resultImage} resizeMode="cover" />
-          <View style={styles.resultImageNav}>
-            <TouchableOpacity style={styles.navCircle} onPress={reset} activeOpacity={0.8}>
-              <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.navCircle} onPress={() => setFlowState('preview')} activeOpacity={0.8}>
-              <Ionicons name="refresh" size={18} color={colors.textPrimary} />
-            </TouchableOpacity>
-          </View>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#FFF' }} edges={['top']}>
+        <View style={styles.resultsOverlayHeader}>
+          <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={0.8}>
+            <Ionicons name="arrow-back-outline" size={24} color={colors.primary} />
+          </TouchableOpacity>
+          <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
+          <TouchableOpacity onPress={() => setFlowState('preview')} activeOpacity={0.8}>
+            <Ionicons name="sync-outline" size={32} color={colors.primary} />
+          </TouchableOpacity>
         </View>
 
-        {/* Results panel — fixed, not scrollable */}
-        <View style={styles.resultPanel}>
-          {flowState === 'error' ? (
-            <View style={styles.resultSection}>
-              <Ionicons name="alert-circle" size={36} color={colors.error} style={styles.resultIcon} />
-              <Text style={styles.resultHeading}>Something went wrong</Text>
-              <Text style={styles.resultBody}>{errorMessage || 'Please try again.'}</Text>
-              <TouchableOpacity style={styles.primaryBtn} onPress={reset} activeOpacity={0.85}>
-                <Text style={styles.primaryBtnText}>Try Again</Text>
-              </TouchableOpacity>
+        <ScrollView contentContainerStyle={{ paddingBottom: 160, paddingTop: 10 }} showsVerticalScrollIndicator={false}>
+          <View style={styles.resultsLayout}>
+            <View style={styles.yourMatchesBox}>
+              <Image source={{ uri: selectedImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
+              <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
+              <Image source={{ uri: selectedImage }} style={StyleSheet.absoluteFillObject} resizeMode="contain" />
             </View>
-          ) : hasMatch ? (
-            <View style={styles.resultSection}>
-              <Ionicons name="alert-circle" size={36} color={colors.accent1} style={styles.resultIcon} />
-              <Text style={styles.resultHeading}>{matchPct}% match</Text>
-              <Text style={styles.resultBody}>
-                You already own something similar. Check your closet before buying.
-              </Text>
 
-              {/* Top match card */}
-              <View style={styles.matchCard}>
-                <View style={styles.matchThumb}>
-                  {topItem?.thumbnail_url || topItem?.url ? (
-                    <Image
-                      source={{ uri: topItem.thumbnail_url || topItem.url }}
-                      style={styles.matchThumbImage}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <View style={[styles.matchThumbImage, { backgroundColor: colors.lightGrey }]} />
-                  )}
-                </View>
-                <View style={styles.matchInfo}>
-                  <Text style={styles.matchLabel}>Top Match</Text>
-                  <Text style={styles.matchName} numberOfLines={2}>
-                    {topItem?.name || topItem?.filename || 'Closet item'}
-                  </Text>
-                  <View style={styles.matchBadge}>
-                    <Text style={styles.matchBadgeText}>{matchPct}% similar</Text>
-                  </View>
-                </View>
+            <View style={styles.matchedItemBox}>
+              <View style={styles.matchedItemThumbContainer}>
+                {hasMatch && topItem ? (
+                  <Image source={{ uri: topItem.thumbnail_url || topItem.url }} style={StyleSheet.absoluteFillObject} resizeMode="contain" />
+                ) : null}
               </View>
-
-              <TouchableOpacity style={styles.primaryBtn} onPress={reset} activeOpacity={0.85}>
-                <Text style={styles.primaryBtnText}>Scan Another Item</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={onGoToCloset} activeOpacity={0.8}>
-                <Text style={styles.secondaryBtnText}>View in Closet</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.resultSection}>
-              <Ionicons name="checkmark-circle" size={36} color={colors.confirmation} style={styles.resultIcon} />
-              <Text style={styles.resultHeading}>You're all clear!</Text>
-              <Text style={styles.resultBody}>
-                Nothing similar in your closet. You're good to go.
+              <Text style={styles.matchedItemName}>
+                {hasMatch ? (topItem.name || topItem.filename || 'Item Name') : 'No Matches Found'}
               </Text>
-              <TouchableOpacity style={styles.primaryBtn} onPress={reset} activeOpacity={0.85}>
-                <Text style={styles.primaryBtnText}>Scan Another Item</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={onGoToCloset} activeOpacity={0.8}>
-                <Text style={styles.secondaryBtnText}>Go to My Closet</Text>
-              </TouchableOpacity>
+              <Text style={styles.matchedItemScore}>
+                {hasMatch ? `${matchPct}% match` : '0% match'}
+              </Text>
             </View>
-          )}
-        </View>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -368,8 +331,16 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH - 24,
     height: 530,
     borderWidth: 1,
-    borderColor: '#000000',
+    borderColor: 'rgba(0,0,0,0.08)',
+    borderRadius: 36,
     overflow: 'hidden',
+    alignSelf: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+    backgroundColor: '#FAFAFA',
   },
   viewfinderCamera: {
     flex: 1,
@@ -385,24 +356,28 @@ const styles = StyleSheet.create({
     left: 32,
     borderTopWidth: 4,
     borderLeftWidth: 4,
+    borderTopLeftRadius: 16,
   },
   topRight: {
     top: 32,
     right: 32,
     borderTopWidth: 4,
     borderRightWidth: 4,
+    borderTopRightRadius: 16,
   },
   bottomLeft: {
     bottom: 32,
     left: 32,
     borderBottomWidth: 4,
     borderLeftWidth: 4,
+    borderBottomLeftRadius: 16,
   },
   bottomRight: {
     bottom: 32,
     right: 32,
     borderBottomWidth: 4,
     borderRightWidth: 4,
+    borderBottomRightRadius: 16,
   },
   cameraControls: {
     flex: 1,
@@ -417,24 +392,6 @@ const styles = StyleSheet.create({
     height: 68,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 4,
-    borderColor: colors.lightGrey,
-    borderRadius: 10,
-  },
-  shutterOuter: {
-    width: 93,
-    height: 93,
-    borderRadius: 46.5,
-    borderWidth: 5,
-    borderColor: colors.darkGrey,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shutterInner: {
-    width: 73,
-    height: 73,
-    borderRadius: 36.5,
-    backgroundColor: colors.lightGrey,
   },
   controlSpacer: {
     width: 68,
@@ -508,9 +465,16 @@ const styles = StyleSheet.create({
     width: 93,
     height: 93,
     borderRadius: 46.5,
-    backgroundColor: colors.primary,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
   },
   confirmCircle: {
     width: 93,
@@ -519,6 +483,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 8,
   },
 
   // ── Analyzing ──────────────────────────────────────────────────────────────
@@ -531,10 +500,17 @@ const styles = StyleSheet.create({
   },
   analyzingImageWrap: {
     width: 276,
-    height: 222,
+    height: 350,
     borderWidth: 1,
-    borderColor: '#000000',
+    borderColor: 'rgba(0,0,0,0.06)',
+    backgroundColor: '#FAFAFA',
+    borderRadius: 36,
     overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 10,
   },
   analyzingImage: {
     width: '100%',
@@ -548,9 +524,11 @@ const styles = StyleSheet.create({
   progressTrack: {
     width: 320,
     height: 18,
-    backgroundColor: colors.accent2,
+    backgroundColor: '#F5F6F8',
     borderRadius: 9,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.04)',
   },
   progressFill: {
     height: '100%',
@@ -559,116 +537,93 @@ const styles = StyleSheet.create({
   },
 
   // ── Results ────────────────────────────────────────────────────────────────
-  resultImageCard: {
-    height: IMAGE_CARD_HEIGHT,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  resultImage: {
-    width: '100%',
-    height: '100%',
-  },
-  resultImageNav: {
-    position: 'absolute',
-    top: 16,
-    left: 0,
-    right: 0,
+  resultsOverlayHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  navCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resultPanel: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  resultSection: {
-    flex: 1,
     paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 148,
+    paddingTop: 16,
+    paddingBottom: 24,
+    backgroundColor: '#FFF',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.03)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.02,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  resultsBackCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#FFF',
   },
-  resultIcon: {
-    marginBottom: 10,
-  },
-  resultHeading: {
+  resultsOverlayTitle: {
     fontSize: 22,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    marginBottom: 6,
+    color: colors.primary,
   },
-  resultBody: {
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    color: colors.darkGrey,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 18,
-    maxWidth: 270,
-  },
-
-  // Match card
-  matchCard: {
-    width: '100%',
-    flexDirection: 'row',
-    backgroundColor: colors.backgroundMuted,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 14,
-    marginBottom: 20,
-    gap: 14,
-  },
-  matchThumb: {
-    width: 72,
-    height: 88,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: colors.lightGrey,
-  },
-  matchThumbImage: {
-    width: '100%',
-    height: '100%',
-  },
-  matchInfo: {
+  resultsLayout: {
     flex: 1,
-    justifyContent: 'center',
-    gap: 6,
+    alignItems: 'center',
   },
-  matchLabel: {
-    fontSize: 11,
-    fontFamily: fonts.medium,
-    color: colors.darkGrey,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  yourMatchesBox: {
+    width: Math.min(SCREEN_WIDTH * 0.9, 354),
+    height: Math.min(SCREEN_HEIGHT * 0.52, 528.8),
+    backgroundColor: '#FAFAFA',
+    borderRadius: 36,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.06)',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 5,
   },
-  matchName: {
-    fontSize: 16,
-    fontFamily: fonts.bold,
-    color: colors.textPrimary,
-    lineHeight: 22,
+  matchedItemBox: {
+    width: Math.min(SCREEN_WIDTH * 0.85, 316),
+    height: Math.min(SCREEN_HEIGHT * 0.38, 357.5),
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: 'rgba(43, 82, 237, 0.15)',
+    borderRadius: 48,
+    alignItems: 'center',
+    marginTop: -Math.min(SCREEN_HEIGHT * 0.16, 160),
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 16 },
+    shadowOpacity: 0.1,
+    shadowRadius: 32,
+    elevation: 12,
   },
-  matchBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.accent2,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  matchedItemThumbContainer: {
+    width: '55%',
+    height: '55%',
+    marginTop: '6%',
+    backgroundColor: '#F5F6F8',
+    borderRadius: 24,
+    overflow: 'hidden',
+    marginBottom: '6%',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
   },
-  matchBadgeText: {
-    fontSize: 12,
+  matchedItemName: {
+    fontSize: 24,
     fontFamily: fonts.bold,
     color: colors.primary,
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  matchedItemScore: {
+    fontSize: 18,
+    fontFamily: fonts.regular,
+    color: colors.primary,
+    opacity: 0.8,
   },
 
   // Shared buttons — Duolingo-style: solid bottom border as depth, no glow

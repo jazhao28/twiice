@@ -71,15 +71,15 @@ export const shadows = {
 };
 
 /** Typography scale from style guide */
-export const typography = {
-  h1: { fontFamily: fonts.bold, fontSize: 24 } satisfies TextStyle,
-  h2: { fontFamily: fonts.medium, fontSize: 20 } satisfies TextStyle,
-  h3: { fontFamily: fonts.medium, fontSize: 16 } satisfies TextStyle,
-  h4: { fontFamily: fonts.medium, fontSize: 14 } satisfies TextStyle,
-  h5: { fontFamily: fonts.bold, fontSize: 16 } satisfies TextStyle,
-  body: { fontFamily: fonts.regular, fontSize: 14 } satisfies TextStyle,
-  bodyBold: { fontFamily: fonts.bold, fontSize: 14 } satisfies TextStyle,
-  subtitle: { fontFamily: fonts.regular, fontSize: 12 } satisfies TextStyle,
+export const typography: Record<string, TextStyle> = {
+  h1: { fontFamily: fonts.bold, fontSize: 24 },
+  h2: { fontFamily: fonts.medium, fontSize: 20 },
+  h3: { fontFamily: fonts.medium, fontSize: 16 },
+  h4: { fontFamily: fonts.medium, fontSize: 14 },
+  h5: { fontFamily: fonts.bold, fontSize: 16 },
+  body: { fontFamily: fonts.regular, fontSize: 14 },
+  bodyBold: { fontFamily: fonts.bold, fontSize: 14 },
+  subtitle: { fontFamily: fonts.regular, fontSize: 12 },
 };
 
 export const commonStyles = StyleSheet.create({
