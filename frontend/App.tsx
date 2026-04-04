@@ -47,7 +47,6 @@ export default function App() {
         setUser(storedUser);
         setAccessToken(storedToken);
         setIsAuthenticated(true);
-        console.log('Auto-login successful:', storedUser.email);
       }
     } catch (error) {
       console.error('Auto-login failed:', error);
@@ -80,7 +79,6 @@ export default function App() {
             setUser(null);
             setAccessToken('');
             setScreen('upload');
-            console.log('User signed out');
           },
         },
       ]
@@ -117,11 +115,14 @@ export default function App() {
     <SafeAreaProvider>
       <View style={styles.container}>
         <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-        {screen === 'upload' ? (
+        {/* Both screens stay mounted so state (similarity cache, closet data, etc.)
+            survives tab switches. display:'none' hides without unmounting. */}
+        <View style={[styles.screen, screen !== 'upload' && styles.hidden]}>
           <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
-        ) : (
+        </View>
+        <View style={[styles.screen, screen !== 'closet' && styles.hidden]}>
           <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
-        )}
+        </View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />
         </View>
@@ -134,6 +135,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#ffffff',
+  },
+  screen: {
+    flex: 1,
+  },
+  hidden: {
+    display: 'none',
   },
   navbarLayer: {
     position: 'absolute',

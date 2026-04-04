@@ -40,9 +40,6 @@ export function useAppleAuth(): AppleAuthResult {
     (async () => {
       const available = await AppleAuthentication.isAvailableAsync();
       setIsAvailable(available);
-      if (!available) {
-        console.log('[AppleAuth] Not available on this device');
-      }
     })();
   }, []);
 
@@ -50,7 +47,6 @@ export function useAppleAuth(): AppleAuthResult {
     if (!isAvailable) {
       setError('Apple Sign In is not available on this device');
       setState('error');
-      console.error('[AppleAuth] Not available');
       return;
     }
 
@@ -60,8 +56,6 @@ export function useAppleAuth(): AppleAuthResult {
     setUserInfo(null);
 
     try {
-      console.log('[AppleAuth] Starting Apple sign-in flow...');
-      
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
           AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
@@ -81,23 +75,17 @@ export function useAppleAuth(): AppleAuthResult {
         
         setState('success');
         setError(null);
-        console.log('[AppleAuth] Success - Identity token received');
-        console.log('[AppleAuth] Email:', credential.email || 'Not provided');
       } else {
         setState('error');
         setError('No identity token in response');
-        console.error('[AppleAuth] Error: No identity token in response');
       }
     } catch (e: any) {
       if (e.code === 'ERR_CANCELED') {
         setState('cancelled');
         setError('Sign-in was cancelled');
-        console.log('[AppleAuth] Cancelled by user');
       } else {
         setState('error');
-        const errorMessage = e.message || 'Authentication failed';
-        setError(errorMessage);
-        console.error('[AppleAuth] Error:', e);
+        setError(e.message || 'Authentication failed');
       }
     }
   }, [isAvailable]);

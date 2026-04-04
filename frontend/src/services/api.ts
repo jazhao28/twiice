@@ -12,9 +12,13 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface CompareResult {
+  id: string;    // s3_key of the matching closet item
+  score: number; // cosine similarity 0–1
+}
+
 export interface CompareResponse {
-  similarity: number;
-  message: string;
+  results: CompareResult[];
 }
 
 export interface ClosetItem {
@@ -22,6 +26,7 @@ export interface ClosetItem {
   filename: string;
   uploaded_at: string;
   url: string;
+  thumbnail_url?: string;
   category?: string;
   name?: string;
 }
@@ -32,9 +37,6 @@ export interface ClosetResponse {
 }
 
 export const uploadImage = async (uri: string, accessToken: string, saveToCloset: boolean = true, category: string = 'Clothing', name?: string): Promise<UploadResponse> => {
-  console.log('Uploading image to:', `${API_BASE_URL}/upload`);
-  console.log('Image URI:', uri);
-
   const formData = new FormData();
 
   // Extract filename from URI
@@ -65,8 +67,6 @@ export const uploadImage = async (uri: string, accessToken: string, saveToCloset
       },
     });
 
-    console.log('Response status:', response.status);
-
     if (!response.ok) {
       const errorText = await response.text();
       let error: ErrorResponse;
@@ -78,11 +78,8 @@ export const uploadImage = async (uri: string, accessToken: string, saveToCloset
       throw new Error(error.error || 'Upload failed');
     }
 
-    const result = await response.json();
-    console.log('Upload successful:', result);
-    return result;
+    return await response.json();
   } catch (error: any) {
-    console.error('Upload error:', error);
     throw error;
   }
 };
@@ -157,17 +154,59 @@ export const deleteClosetItem = async (s3Key: string, accessToken: string): Prom
   }
 };
 
-export const compareImages = async (s3Key1: string, s3Key2: string, accessToken: string): Promise<CompareResponse> => {
-  const response = await fetch(`${API_BASE_URL}/compare`, {
+/**
+ * Convert a Blob to a bare base64 string (no data-URI prefix).
+ * FileReader is available in React Native's JS runtime.
+ */
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = reader.result as string;
+      resolve(dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Compare an image against the user's closet via ANN search.
+ *
+ * Two code paths:
+ *  - https:// URL (presigned S3): fetch → blob → base64 → JSON body.
+ *    React Native FormData's { uri } pattern does NOT work for remote URLs,
+ *    so we download the bytes ourselves and send as base64 JSON.
+ *  - Local file URI (camera/library): multipart FormData.
+ *    React Native's native layer can read local file:// URIs in FormData.
+ */
+export const compareImages = async (imageUri: string, accessToken: string, k: number = 10): Promise<CompareResponse> => {
+  const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+  let body: string | FormData;
+
+  if (imageUri.startsWith('http://') || imageUri.startsWith('https://')) {
+    // Remote URL — download bytes and send as base64 JSON
+    const imgRes = await fetch(imageUri);
+    if (!imgRes.ok) throw new Error('Failed to download image for comparison');
+    const blob = await imgRes.blob();
+    const base64 = await blobToBase64(blob);
+    body = JSON.stringify({ image_base64: base64, filename: 'query.jpg' });
+    headers['Content-Type'] = 'application/json';
+  } else {
+    // Local URI — React Native can stream local files via FormData
+    const formData = new FormData();
+    const filename = imageUri.split('/').pop() || 'image.jpg';
+    const ext = filename.split('.').pop()?.toLowerCase();
+    // @ts-ignore — React Native FormData accepts { uri, type, name }
+    formData.append('file', { uri: imageUri, type: ext === 'png' ? 'image/png' : 'image/jpeg', name: filename });
+    body = formData;
+    headers['Content-Type'] = 'multipart/form-data';
+  }
+
+  const response = await fetch(`${API_BASE_URL}/compare?k=${k}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({
-      s3_key_1: s3Key1,
-      s3_key_2: s3Key2,
-    }),
+    headers,
+    body,
   });
 
   if (!response.ok) {
@@ -210,8 +249,6 @@ export interface AuthResponse {
  * ```
  */
 export const verifyGoogleToken = async (idToken: string): Promise<AuthResponse> => {
-  console.log('Verifying Google token with backend...');
-
   const response = await fetch(`${API_BASE_URL}/auth/google`, {
     method: 'POST',
     headers: {
@@ -222,13 +259,10 @@ export const verifyGoogleToken = async (idToken: string): Promise<AuthResponse> 
 
   if (!response.ok) {
     const error: ErrorResponse = await response.json();
-    console.error('Token verification failed:', error);
     throw new Error(error.error || 'Authentication failed');
   }
 
-  const result = await response.json();
-  console.log('Authentication successful:', result.user.email);
-  return result;
+  return await response.json();
 };
 
 /**
@@ -253,8 +287,6 @@ export const verifyAppleToken = async (
   identityToken: string,
   userInfo?: { email?: string | null; fullName?: any } | null
 ): Promise<AuthResponse> => {
-  console.log('Verifying Apple token with backend...');
-
   const response = await fetch(`${API_BASE_URL}/auth/apple`, {
     method: 'POST',
     headers: {
@@ -269,11 +301,8 @@ export const verifyAppleToken = async (
 
   if (!response.ok) {
     const error: ErrorResponse = await response.json();
-    console.error('Apple token verification failed:', error);
     throw new Error(error.error || 'Authentication failed');
   }
 
-  const result = await response.json();
-  console.log('Apple authentication successful:', result.user.email);
-  return result;
+  return await response.json();
 };

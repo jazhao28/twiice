@@ -68,25 +68,21 @@ export function useGoogleAuth(options?: UseGoogleAuthOptions): GoogleAuthResult 
           setIdToken(token);
           setState('success');
           setError(null);
-          console.log('[GoogleAuth] Success - ID token received');
         } else {
           setState('error');
           setError('No ID token in response');
-          console.error('[GoogleAuth] Error: No ID token in response', response);
         }
         break;
 
       case 'cancel':
         setState('cancelled');
         setError('Sign-in was cancelled');
-        console.log('[GoogleAuth] Cancelled by user');
         break;
 
       case 'error':
         setState('error');
         const errorMessage = response.error?.message || 'Authentication failed';
         setError(errorMessage);
-        console.error('[GoogleAuth] Error:', response.error);
         break;
 
       case 'dismiss':
@@ -102,7 +98,6 @@ export function useGoogleAuth(options?: UseGoogleAuthOptions): GoogleAuthResult 
     if (!request) {
       setError('Auth request not ready. Check your iOS client ID.');
       setState('error');
-      console.error('[GoogleAuth] Request not ready - verify iosClientId');
       return;
     }
 
@@ -111,14 +106,11 @@ export function useGoogleAuth(options?: UseGoogleAuthOptions): GoogleAuthResult 
     setIdToken(null);
 
     try {
-      console.log('[GoogleAuth] Starting iOS sign-in flow...');
-      console.log('[GoogleAuth] Using client ID:', iosClientId);
       await promptAsyncBase();
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setState('error');
       setError(errorMessage);
-      console.error('[GoogleAuth] promptAsync error:', err);
     }
   }, [request, promptAsyncBase, iosClientId]);
 

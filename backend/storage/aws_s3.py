@@ -54,8 +54,17 @@ def upload_image(image_file, user_id, image_id, save_to_closet=True, category='C
         img = Image.open(image_file)
         img = img.convert('RGB')
         
-        main_img = img.copy().resize(IMAGE_RESOLUTION)
-        thumb_img = img.copy().resize(THUMB_RESOLUTION)
+        # 1. Main image
+        main_img = img.copy()
+        main_img.thumbnail(IMAGE_RESOLUTION, Image.LANCZOS)
+        
+        # 2. Thumbnail image (Crop perfectly square)
+        thumb_img = img.copy()
+        w, h = thumb_img.size
+        min_dim = min(w, h)
+        thumb_img = thumb_img.crop(((w - min_dim) // 2, (h - min_dim) // 2,
+                                    (w + min_dim) // 2, (h + min_dim) // 2))
+        thumb_img = thumb_img.resize(THUMB_RESOLUTION, Image.LANCZOS)
 
         s3_key = f"users/{user_id}/images/{image_id}.jpg"
         thumb_key = f"users/{user_id}/thumbs/{image_id}.jpg"
@@ -63,12 +72,12 @@ def upload_image(image_file, user_id, image_id, save_to_closet=True, category='C
         s3 = get_s3_client()
 
         buffer = BytesIO()
-        main_img.save(buffer, format='JPEG', quality=85)
+        main_img.save(buffer, format='JPEG', quality=85, optimize=True)
         buffer.seek(0)
         s3.upload_fileobj(buffer, BUCKET_NAME, s3_key, ExtraArgs={'ContentType': 'image/jpeg'})
 
         thumb_buffer = BytesIO()
-        thumb_img.save(thumb_buffer, format='JPEG', quality=70)
+        thumb_img.save(thumb_buffer, format='JPEG', quality=80, optimize=True)
         thumb_buffer.seek(0)
         s3.upload_fileobj(thumb_buffer, BUCKET_NAME, thumb_key, ExtraArgs={'ContentType': 'image/jpeg'})
 

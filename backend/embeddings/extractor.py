@@ -26,10 +26,22 @@ def _init() -> None:
     if _model is not None:
         return
 
+    import os as _os
+    # Prevent OpenMP / libomp conflicts on macOS (segfault under Werkzeug reloader)
+    _os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+    _os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+
     import torch
     import open_clip
 
-    _device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if torch.cuda.is_available():
+        _device = torch.device("cuda")
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        _device = torch.device("mps")
+    else:
+        _device = torch.device("cpu")
+
+    torch.set_num_threads(1)
 
     model, _, preprocess = open_clip.create_model_and_transforms(
         MODEL_NAME, pretrained=PRETRAINED

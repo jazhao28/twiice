@@ -7,7 +7,7 @@ interface SimilarItem {
   filename: string;
   s3_key: string;
   url: string;
-  similarity: number;
+  score: number;
 }
 
 interface CompareResultsProps {
@@ -49,7 +49,7 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
             <View style={styles.similarItemsContainer}>
               <Text style={styles.sectionTitle}>Best Matches</Text>
               {similarItems.map((item) => {
-                const { label, color } = getSimilarityLabel(item.similarity);
+                const { label, color } = getSimilarityLabel(item.score);
                 return (
                   <View key={item.s3_key} style={styles.similarItemCard}>
                     <View style={styles.similarItemImage}>
@@ -62,7 +62,7 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
                     <View style={styles.similarItemInfo}>
                       <Text style={[styles.similarityLabel, { color }]}>{label}</Text>
                       <Text style={styles.similarityPercentage}>
-                        {Math.round(item.similarity * 100)}% match
+                        {Math.round(item.score * 100)}% match
                       </Text>
                     </View>
                   </View>

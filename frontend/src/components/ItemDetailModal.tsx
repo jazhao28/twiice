@@ -32,7 +32,7 @@ interface SimilarItem {
   filename: string;
   s3_key: string;
   url: string;
-  similarity: number;
+  score: number;
 }
 
 interface ItemDetailModalProps {
@@ -79,7 +79,14 @@ export default function ItemDetailModal({
   const [localItem, setLocalItem] = useState<ClosetItem | null>(item);
 
   useEffect(() => {
-    if (item) setLocalItem(item);
+    if (item) {
+      // Only wipe similarity results when switching to a different item
+      if (item.s3_key !== localItem?.s3_key) {
+        setSimilarItems([]);
+        setShowSimilar(false);
+      }
+      setLocalItem(item);
+    }
   }, [item]);
 
   // ── Similarity ──
@@ -212,24 +219,20 @@ export default function ItemDetailModal({
     setShowSimilar(false);
 
     try {
-      const similar: SimilarItem[] = [];
-      for (const other of allItems) {
-        if (other.s3_key === localItem.s3_key) continue;
-        try {
-          const result = await compareImages(localItem.s3_key, other.s3_key, accessToken);
-          if (result.similarity > 0.7) {
-            similar.push({
-              filename: other.filename,
-              s3_key: other.s3_key,
-              url: other.url,
-              similarity: result.similarity,
-            });
-          }
-        } catch {
-          // skip failed comparison
-        }
-      }
-      similar.sort((a, b) => b.similarity - a.similarity);
+      // Send the item's presigned URL as the query image for ANN search
+      const response = await compareImages(localItem.url, accessToken, allItems.length);
+      const closetByKey = Object.fromEntries(allItems.map(i => [i.s3_key, i]));
+
+      const similar: SimilarItem[] = response.results
+        .filter(r => r.id !== localItem.s3_key && r.score >= 0.7)
+        .map(r => {
+          const other = closetByKey[r.id];
+          if (!other) return null;
+          return { filename: other.filename, s3_key: other.s3_key, url: other.url, score: r.score };
+        })
+        .filter((x): x is SimilarItem => x !== null);
+
+      similar.sort((a, b) => b.score - a.score);
       setSimilarItems(similar);
       setShowSimilar(true);
     } catch {
@@ -309,7 +312,7 @@ export default function ItemDetailModal({
                   </View>
                 )}
                 {similarItems.map((sim, idx) => {
-                  const { label, color } = getSimilarityLabel(sim.similarity);
+                  const { label, color } = getSimilarityLabel(sim.score);
                   return (
                     <View key={idx} style={styles.similarCard}>
                       <View style={styles.similarImageWrap}>
@@ -320,7 +323,7 @@ export default function ItemDetailModal({
                       </View>
                       <View style={styles.similarInfo}>
                         <Text style={[styles.simLabel, { color }]}>{label}</Text>
-                        <Text style={styles.simPct}>{Math.round(sim.similarity * 100)}% match</Text>
+                        <Text style={styles.simPct}>{Math.round(sim.score * 100)}% match</Text>
                       </View>
                     </View>
                   );
