@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, TouchableOpacity, Text, StyleSheet, Image } from 'react-native';
+import { View, TouchableOpacity, Text, StyleSheet, Image, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
 
@@ -63,6 +63,8 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
   );
 }
 
+const SCREEN_WIDTH = Dimensions.get('window').width;
+
 const styles = StyleSheet.create({
   wrapper: {
     alignItems: 'center',
@@ -71,7 +73,7 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
-    width: 354,
+    width: SCREEN_WIDTH - 40,
     height: 64, // Increased height
     borderRadius: 88.06,
     borderWidth: 2,

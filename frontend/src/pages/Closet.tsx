@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, Image, Alert,
   ActivityIndicator, StyleSheet, RefreshControl, Modal,
@@ -7,19 +7,21 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { uploadImage, getCloset, deleteClosetItem, compareImages, ClosetItem } from '../services/api';
 import { getAccessToken } from '../utils/authStorage';
 import CompareResults from '../components/CompareResults';
 import ItemDetailModal from '../components/ItemDetailModal';
 import CategoryPickerModal from '../components/CategoryPickerModal';
+import ErrorToast from '../components/ErrorToast';
 import { colors, fonts, layout } from '../theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const GRID_PADDING = layout.marginHorizontal;
-const GRID_GAP = layout.gridGap;
-const NUM_COLS     = 3;
-const CELL_SIZE    = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (NUM_COLS - 1)) / NUM_COLS;
-const PAGE_SIZE   = 30;
+const GRID_PADDING = 17;
+const GRID_GAP = 4;
+const NUM_COLS = 3;
+const CELL_SIZE = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (NUM_COLS - 1)) / NUM_COLS;
+const PAGE_SIZE = 30;
 
 const FILTER_CATS = ['All', 'Tops', 'Pants', 'Dresses', 'Outerwear', 'Shoes', 'Accessories', 'Activewear', 'Other'];
 
@@ -37,22 +39,44 @@ interface SimilarItem {
 }
 
 export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
-  const [items, setItems]                       = useState<ClosetItem[]>([]);
-  const [visibleCount, setVisibleCount]         = useState(PAGE_SIZE);
-  const [uploading, setUploading]               = useState(false);
-  const [loading, setLoading]                   = useState(false);
-  const [loadError, setLoadError]               = useState<string | null>(null);
-  const [refreshing, setRefreshing]             = useState(false);
-  const [comparing, setComparing]               = useState(false);
-  const [showResults, setShowResults]           = useState(false);
-  const [selectedItem, setSelectedItem]         = useState<ClosetItem | null>(null);
-  const [similarItems, setSimilarItems]         = useState<SimilarItem[]>([]);
-  const [detailItem, setDetailItem]             = useState<ClosetItem | null>(null);
-  const [showDetail, setShowDetail]             = useState(false);
-  const [pendingImageUri, setPendingImageUri]   = useState<string | null>(null);
+  const [items, setItems] = useState<ClosetItem[]>([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [uploading, setUploading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<ClosetItem | null>(null);
+  const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
+  const [detailItem, setDetailItem] = useState<ClosetItem | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
+  const [pendingImageUri, setPendingImageUri] = useState<string | null>(null);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
-  const [searchQuery, setSearchQuery]           = useState('');
-  const [activeCategory, setActiveCategory]     = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [uploadErrorMsg, setUploadErrorMsg] = useState<string | null>(null);
+
+  // ── Delete Mode ──
+  const [deleteMode, setDeleteMode] = useState(false);
+  const [confirmDeleteItem, setConfirmDeleteItem] = useState<ClosetItem | null>(null);
+
+  // ── Add Item Flow ──
+  type AddFlowState = 'idle' | 'camera' | 'preview' | 'edit';
+  const [addFlow, setAddFlow] = useState<AddFlowState>('idle');
+  const [addImage, setAddImage] = useState<string | null>(null);
+  const [addName, setAddName] = useState('');
+  const [addCategory, setAddCategory] = useState<string[]>([]);
+  const [addDescription, setAddDescription] = useState('');
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
+  const EDIT_TAGS = ['Tops', 'Pants', 'Shorts', 'Dresses', 'Skirts', 'Jackets', 'Sweaters', 'Shoes', 'Accessories', 'Other'];
+
+  const toggleTag = useCallback((tag: string) => {
+    setAddCategory(prev =>
+      prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
+    );
+  }, []);
 
   const loadCloset = useCallback(async () => {
     setLoadError(null);
@@ -147,45 +171,73 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     ]);
   }, [selectedItem, accessToken, closeResults]);
 
-  const addItem = useCallback(async () => {
-    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permissionResult.granted) {
-      Alert.alert('Permission Required', 'Camera roll access needed');
-      return;
+  // ── Add Item Handlers ──
+  const openAddCamera = useCallback(async () => {
+    if (!cameraPermission?.granted) {
+      const result = await requestCameraPermission();
+      if (!result.granted) {
+        // Fall back to library
+        const libPerm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!libPerm.granted) { Alert.alert('Permission Required', 'Camera or library access needed'); return; }
+        const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 1.0 });
+        if (!picked.canceled && picked.assets?.[0]) {
+          setAddImage(picked.assets[0].uri);
+          setAddFlow('preview');
+        }
+        return;
+      }
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1.0,
-    });
+    setAddFlow('camera');
+  }, [cameraPermission, requestCameraPermission]);
+
+  const pickFromLibrary = useCallback(async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { Alert.alert('Permission Required', 'Camera roll access needed'); return; }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 1.0 });
     if (!result.canceled && result.assets?.[0]) {
-      setPendingImageUri(result.assets[0].uri);
-      setShowCategoryPicker(true);
+      setAddImage(result.assets[0].uri);
+      setAddFlow('preview');
     }
   }, []);
 
-  const handleCategoryConfirmed = useCallback(async (category: string, name?: string, description?: string) => {
-    if (!pendingImageUri) return;
+  const takePhoto = useCallback(async () => {
+    if (!cameraRef.current) return;
+    try {
+      const photo = await cameraRef.current.takePictureAsync({ quality: 1.0 });
+      if (photo?.uri) { setAddImage(photo.uri); setAddFlow('preview'); }
+    } catch { Alert.alert('Error', 'Failed to take picture'); }
+  }, []);
+
+  const confirmPreview = useCallback(() => {
+    setAddName('');
+    setAddCategory([]);
+    setAddDescription('');
+    setAddFlow('edit');
+  }, []);
+
+  const submitItem = useCallback(async () => {
+    if (!addImage) return;
     setUploading(true);
     try {
       const token = accessToken || await getAccessToken();
       if (!token) { Alert.alert('Error', 'Not authenticated'); return; }
-      await uploadImage(pendingImageUri, token, true, category, name, description);
+      await uploadImage(addImage, token, true, addCategory.join(', ') || 'Other', addName || undefined, addDescription || undefined);
       await loadCloset();
-      setShowCategoryPicker(false);
-      setPendingImageUri(null);
+      setAddFlow('idle');
+      setAddImage(null);
       Alert.alert('Success', 'Item added to your closet!');
     } catch (error) {
-      Alert.alert('Upload Failed', error instanceof Error ? error.message : 'Please try again');
+      setUploadErrorMsg('Image Upload Failure');
     } finally {
       setUploading(false);
     }
-  }, [pendingImageUri, accessToken, loadCloset]);
+  }, [addImage, addName, addCategory, addDescription, accessToken, loadCloset]);
 
-  const handleCategoryCancel = useCallback(() => {
-    setShowCategoryPicker(false);
-    setPendingImageUri(null);
+  const cancelAdd = useCallback(() => {
+    setAddFlow('idle');
+    setAddImage(null);
+    setAddName('');
+    setAddDescription('');
   }, []);
 
   const filteredItems = useMemo(() => {
@@ -203,19 +255,43 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     return result.slice(0, visibleCount);
   }, [items, activeCategory, searchQuery, visibleCount]);
 
-  const renderItem = useCallback(({ item }: { item: ClosetItem }) => (
-    <TouchableOpacity
-      style={styles.gridCell}
-      onPress={() => openDetail(item)}
-      activeOpacity={0.85}
-    >
-      <Image
-        source={{ uri: item.thumbnail_url || item.url }}
-        style={styles.cellImage}
-        resizeMode="cover"
-      />
-    </TouchableOpacity>
-  ), [openDetail]);
+  const renderItem = useCallback(({ item }: { item: ClosetItem }) => {
+    if (deleteMode) {
+      return (
+        <TouchableOpacity
+          style={styles.gridCell}
+          onPress={() => setConfirmDeleteItem(item)}
+          activeOpacity={0.7}
+        >
+          <Image
+            source={{ uri: item.thumbnail_url || item.url }}
+            style={[styles.cellImage, { opacity: 0.35 }]}
+            resizeMode="contain"
+          />
+          <View style={styles.deleteOverlay}>
+            <Image
+              source={require('../../assets/icons/delete.png')}
+              style={{ width: 32, height: 32 }}
+              resizeMode="contain"
+            />
+          </View>
+        </TouchableOpacity>
+      );
+    }
+    return (
+      <TouchableOpacity
+        style={styles.gridCell}
+        onPress={() => openDetail(item)}
+        activeOpacity={0.85}
+      >
+        <Image
+          source={{ uri: item.thumbnail_url || item.url }}
+          style={styles.cellImage}
+          resizeMode="contain"
+        />
+      </TouchableOpacity>
+    );
+  }, [deleteMode, openDetail]);
 
   if (loading) {
     return (
@@ -230,7 +306,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     return (
       <View style={[styles.container, styles.centred]}>
         <Text style={styles.emptyTitle}>Couldn't load closet</Text>
-        <Text style={styles.emptySubtitle}>{loadError}</Text>
+        <Text style={{ fontSize: 14, color: '#999', marginTop: 8 }}>{loadError}</Text>
         <TouchableOpacity style={styles.retryBtn} onPress={() => { setLoading(true); loadCloset(); }}>
           <Text style={styles.retryText}>Retry</Text>
         </TouchableOpacity>
@@ -239,101 +315,230 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   }
 
   return (
-    <View style={styles.container}>
-      <SafeAreaView edges={['top']} style={styles.flex}>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {/* ── Add Item Flow (Inline) ── */}
+      {addFlow === 'camera' && (
+        <View style={styles.addPage}>
+          <View style={styles.addHeaderRow}>
+            <Text style={styles.scanTitle}>New Item</Text>
+            <TouchableOpacity onPress={cancelAdd} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="close-outline" size={40} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+          
+          <View style={styles.viewfinderContainer}>
+            <CameraView ref={cameraRef} style={{ flex: 1 }} facing="back" />
+            <View style={[styles.scannerCorner, styles.topLeft]} />
+            <View style={[styles.scannerCorner, styles.topRight]} />
+            <View style={[styles.scannerCorner, styles.bottomLeft]} />
+            <View style={[styles.scannerCorner, styles.bottomRight]} />
+          </View>
 
-        {/* ── Header ── */}
-        <View style={styles.header}>
-          <Text style={styles.title}>Closet</Text>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              style={[styles.headerIconBtn, uploading && styles.headerIconBtnDisabled]}
-              onPress={addItem}
-              activeOpacity={0.8}
-              disabled={uploading}
-            >
-              {uploading
-                ? <ActivityIndicator size="small" color={colors.primary} />
-                : <Ionicons name="add" size={22} color={colors.textPrimary} />
-              }
+          <View style={styles.cameraControls}>
+            <TouchableOpacity style={styles.libraryBtn} onPress={pickFromLibrary} activeOpacity={0.8}>
+              <Image source={require('../../assets/icons/add_image_icon.png')} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={takePhoto} activeOpacity={0.85}>
+              <Image source={require('../../assets/icons/shutter.png')} style={{ width: 93, height: 93 }} resizeMode="contain" />
+            </TouchableOpacity>
+            <View style={styles.controlSpacer} />
+          </View>
+        </View>
+      )}
+
+      {addFlow === 'preview' && addImage && (
+        <View style={styles.addPage}>
+          <Text style={[styles.scanTitle, { marginBottom: 36 }]}>Preview</Text>
+
+          <View style={styles.viewfinderContainer}>
+            <Image source={{ uri: addImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
+            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
+            <Image source={{ uri: addImage }} style={{ flex: 1 }} resizeMode="contain" />
+          </View>
+
+          <View style={styles.previewControls}>
+            <TouchableOpacity style={styles.cancelCircle} onPress={cancelAdd} activeOpacity={0.8}>
+              <Ionicons name="close" size={48} color={colors.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.confirmCircle} onPress={confirmPreview} activeOpacity={0.8}>
+              <Ionicons name="checkmark" size={48} color={colors.textOnPrimary} />
             </TouchableOpacity>
           </View>
         </View>
+      )}
 
-        {/* ── Search bar ── */}
-        <View style={styles.searchRow}>
-          <View style={styles.searchBar}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search your closet"
-              placeholderTextColor={colors.darkGrey}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-              clearButtonMode="while-editing"
-            />
-            <Ionicons name="search" size={18} color={colors.darkGrey} style={styles.searchIcon} />
-          </View>
-        </View>
+      {addFlow === 'edit' && addImage && (
+        <View style={styles.addPage}>
+          <ScrollView style={{ width: SCREEN_WIDTH }} contentContainerStyle={{ paddingBottom: 24, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
 
-        {/* ── Category filter ── */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.filterScrollView}
-          contentContainerStyle={styles.filterRow}
-        >
-          {FILTER_CATS.map((cat) => {
-            const active = activeCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                style={[styles.filterChip, active && styles.filterChipActive]}
-                onPress={() => setActiveCategory(cat)}
-                activeOpacity={0.75}
-              >
-                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                  {cat}
-                </Text>
+            {/* Header */}
+            <View style={styles.addHeaderRow}>
+              <Text style={styles.scanTitle}>Edit Item</Text>
+              <TouchableOpacity onPress={cancelAdd} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="close-outline" size={40} color={colors.primary} />
               </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* ── Grid ── */}
-        <FlatList
-          data={filteredItems}
-          renderItem={renderItem}
-          keyExtractor={(item) => item.s3_key}
-          numColumns={NUM_COLS}
-          contentContainerStyle={styles.listContent}
-          columnWrapperStyle={styles.columnWrapper}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
-          }
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.5}
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Ionicons name="shirt-outline" size={52} color={colors.lightGrey} style={{ marginBottom: 16 }} />
-              <Text style={styles.emptyTitle}>
-                {searchQuery || activeCategory !== 'All' ? 'No items found' : 'Your closet is empty'}
-              </Text>
-              <Text style={styles.emptySubtitle}>
-                {searchQuery || activeCategory !== 'All'
-                  ? 'Try a different search or category'
-                  : 'Tap + to add your first item'}
-              </Text>
             </View>
-          }
-          ListFooterComponent={
-            visibleCount < items.length
-              ? <ActivityIndicator style={{ marginVertical: 16 }} color={colors.primary} />
-              : null
-          }
-        />
-      </SafeAreaView>
+
+            {/* Image box — blur background + contained image like preview */}
+            <View style={styles.editImageBox}>
+              <Image source={{ uri: addImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
+              <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.35)' }]} />
+              <Image source={{ uri: addImage }} style={{ flex: 1 }} resizeMode="contain" />
+            </View>
+
+            {/* Item Name — Material Outlined Input */}
+            <View style={styles.outlinedField}>
+              <Text style={styles.outlinedLabel}>Item Name</Text>
+              <TextInput
+                style={styles.outlinedInput}
+                placeholder="Input"
+                placeholderTextColor="#999"
+                value={addName}
+                onChangeText={setAddName}
+              />
+            </View>
+
+            {/* Add Tags */}
+            <View style={styles.editTagsRow}>
+              <Text style={styles.editTagsTitle}>Add tags</Text>
+              <View style={styles.editTagsWrap}>
+                {EDIT_TAGS.map(tag => (
+                  <TouchableOpacity
+                    key={tag}
+                    onPress={() => toggleTag(tag)}
+                    style={[styles.editTag, addCategory.includes(tag) && styles.editTagActive]}
+                  >
+                    <Text style={[styles.editTagText, addCategory.includes(tag) && styles.editTagTextActive]}>{tag}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Description — Material Outlined Input */}
+            <View style={styles.outlinedField}>
+              <Text style={styles.outlinedLabel}>Description</Text>
+              <TextInput
+                style={[styles.outlinedInput, { height: 80, textAlignVertical: 'top' }]}
+                placeholder="Optional description"
+                placeholderTextColor="#999"
+                value={addDescription}
+                onChangeText={setAddDescription}
+                multiline
+              />
+            </View>
+
+            {/* Submit */}
+            <TouchableOpacity style={styles.editSubmitBtn} onPress={submitItem} disabled={uploading} activeOpacity={0.85}>
+              {uploading
+                ? <ActivityIndicator color="#fff" />
+                : <Text style={styles.editSubmitText}>Add to Closet</Text>
+              }
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      )}
+
+      {/* ── Main Closet View ── */}
+      {addFlow === 'idle' && (
+        <>
+          <View style={styles.header}>
+            <Text style={styles.title}>Closet</Text>
+            <View style={styles.headerActions}>
+              {/* Left slot: add icon (hidden in delete mode) */}
+              <TouchableOpacity
+                style={styles.headerIconBtn}
+                onPress={deleteMode ? undefined : openAddCamera}
+                activeOpacity={0.8}
+                disabled={uploading || deleteMode}
+              >
+                {!deleteMode && (
+                  uploading
+                    ? <ActivityIndicator size="small" color={colors.primary} />
+                    : <Image source={require('../../assets/icons/new_item.png')} style={{ width: 32, height: 32, marginTop: -2 }} resizeMode="contain" />
+                )}
+              </TouchableOpacity>
+
+              {/* Right slot: edit icon OR X, always same size */}
+              <TouchableOpacity
+                style={styles.headerIconBtn}
+                onPress={() => setDeleteMode(prev => !prev)}
+                activeOpacity={0.7}
+              >
+                {deleteMode
+                  ? <Ionicons name="close-outline" size={40} color={colors.primary} />
+                  : <Image source={require('../../assets/icons/edit.png')} style={{ width: 32, height: 32, marginTop: -6 }} resizeMode="contain" />
+                }
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* ── Search bar ── */}
+          <View style={styles.searchRow}>
+            <View style={styles.searchBar}>
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search your closet"
+                placeholderTextColor={colors.primary}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                returnKeyType="search"
+                clearButtonMode="while-editing"
+              />
+              <Ionicons name="search" size={20} color={colors.primary} style={styles.searchIcon} />
+            </View>
+          </View>
+
+          {/* ── Category filter ── */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScrollView}
+            contentContainerStyle={styles.filterRow}
+          >
+            {FILTER_CATS.map((cat) => {
+              const active = activeCategory === cat;
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  onPress={() => setActiveCategory(cat)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                    {cat}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          {/* ── Grid ── */}
+          <FlatList
+            data={filteredItems}
+            renderItem={renderItem}
+            keyExtractor={(item) => item.s3_key}
+            numColumns={NUM_COLS}
+            contentContainerStyle={styles.listContent}
+            columnWrapperStyle={styles.columnWrapper}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+            }
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            ListEmptyComponent={
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyTitle}>No Items</Text>
+              </View>
+            }
+            ListFooterComponent={
+              visibleCount < items.length
+                ? <ActivityIndicator style={{ marginVertical: 16 }} color={colors.primary} />
+                : null
+            }
+          />
+        </>
+      )}
 
       {/* ── Comparing overlay ── */}
       {comparing && (
@@ -381,22 +586,137 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         onDeleteFailed={loadCloset}
       />
 
-      {/* ── Category picker ── */}
-      <CategoryPickerModal
-        visible={showCategoryPicker}
-        imageUri={pendingImageUri}
-        uploading={uploading}
-        onConfirm={handleCategoryConfirmed}
-        onCancel={handleCategoryCancel}
-      />
-    </View>
+      {/* ── Delete Confirmation Modal ── */}
+      {confirmDeleteItem && (
+        <Modal transparent animationType="fade" visible={!!confirmDeleteItem} onRequestClose={() => setConfirmDeleteItem(null)}>
+          <View style={styles.confirmBackdrop}>
+            <View style={styles.confirmCard}>
+              {/* Item thumbnail */}
+              <View style={styles.confirmThumb}>
+                <Image
+                  source={{ uri: confirmDeleteItem.thumbnail_url || confirmDeleteItem.url }}
+                  style={StyleSheet.absoluteFillObject}
+                  resizeMode="cover"
+                  blurRadius={20}
+                />
+                <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.3)' }]} />
+                <Image
+                  source={{ uri: confirmDeleteItem.thumbnail_url || confirmDeleteItem.url }}
+                  style={{ flex: 1 }}
+                  resizeMode="contain"
+                />
+              </View>
+
+              {/* Question */}
+              <Text style={styles.confirmTitle}>
+                Delete {confirmDeleteItem.name || 'this item'}?
+              </Text>
+
+              {/* No / Yes */}
+              <View style={styles.confirmBtnRow}>
+                <TouchableOpacity
+                  style={[styles.confirmBtn, styles.confirmBtnNo]}
+                  onPress={() => setConfirmDeleteItem(null)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.confirmBtnTextNo}>No</Text>
+                </TouchableOpacity>
+                <View style={styles.confirmBtnDivider} />
+                <TouchableOpacity
+                  style={[styles.confirmBtn, styles.confirmBtnYes]}
+                  onPress={async () => {
+                    const target = confirmDeleteItem;
+                    setConfirmDeleteItem(null);
+                    try {
+                      const token = accessToken || await getAccessToken();
+                      if (!token) return;
+                      await deleteClosetItem(target.s3_key, token);
+                      setItems(prev => prev.filter(i => i.s3_key !== target.s3_key));
+                    } catch {
+                      Alert.alert('Error', 'Failed to delete item');
+                    }
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.confirmBtnTextYes}>Yes</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
+      <ErrorToast message={uploadErrorMsg} onDismiss={() => setUploadErrorMsg(null)} />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  flex:      { flex: 1 },
-  centred:   { justifyContent: 'center', alignItems: 'center' },
+  flex: { flex: 1 },
+  centred: { justifyContent: 'center', alignItems: 'center' },
+
+  // ── Delete overlay on grid cell ──
+  deleteOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  } as any,
+
+  // ── Custom delete confirm modal ──
+  confirmBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmCard: {
+    width: SCREEN_WIDTH - 60,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    overflow: 'hidden',
+  },
+  confirmThumb: {
+    width: '100%',
+    height: 260,
+    backgroundColor: '#f0f0f0',
+  },
+  confirmTitle: {
+    fontSize: 22,
+    fontFamily: fonts.bold,
+    color: colors.primary,
+    textAlign: 'center',
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+  },
+  confirmBtnRow: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: colors.primary,
+  },
+  confirmBtn: {
+    flex: 1,
+    paddingVertical: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmBtnNo:  {},
+  confirmBtnYes: {},
+  confirmBtnDivider: {
+    width: 1,
+    backgroundColor: colors.primary,
+  },
+  confirmBtnTextNo: {
+    fontSize: 18,
+    fontFamily: fonts.bold,
+    color: colors.primary,
+  },
+  confirmBtnTextYes: {
+    fontSize: 18,
+    fontFamily: fonts.bold,
+    color: colors.primary,
+  },
 
   loadingText: {
     marginTop: 16,
@@ -417,25 +737,28 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
+    color: colors.primary, // Matches top-left blue "Closet"
   },
   headerActions: {
-    flexDirection: 'row', gap: 8,
+    flexDirection: 'row', gap: 0, alignItems: 'center'
   },
   headerIconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.02)',
+    backgroundColor: 'transparent',
+  },
+  addIconBorder: {
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: 6,
+    width: 28,
+    height: 28,
+    textAlign: 'center',
+    overflow: 'hidden',
+    lineHeight: 24,
+    fontSize: 24,
   },
   headerIconBtnDisabled: { opacity: 0.5 },
 
@@ -448,24 +771,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    height: 48,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.02)',
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: 28,
+    paddingHorizontal: 24,
+    height: 56,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    color: colors.textPrimary,
+    fontSize: 16,
+    fontFamily: fonts.medium,
+    color: colors.primary,
   },
-  searchIcon: { marginLeft: 6 },
+  searchIcon: { marginLeft: 8 },
 
   // ── Category filter ──
   filterScrollView: {
@@ -475,33 +793,24 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     paddingHorizontal: layout.marginHorizontal,
-    gap: 8,
+    gap: 10,
     alignItems: 'center',
   },
   filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.03)',
-    alignSelf: 'flex-start',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    height: 32,
+    paddingHorizontal: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#E5E5E5',
+    borderRadius: 16,
   },
   filterChipActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
-    shadowOpacity: 0.2, // Stronger shadow for active pill
-    shadowColor: colors.primary,
   },
   filterChipText: {
     fontSize: 13,
-    fontFamily: fonts.medium,
-    color: colors.darkGrey,
+    fontFamily: fonts.bold,
+    color: colors.primary,
   },
   filterChipTextActive: {
     color: '#FFFFFF',
@@ -510,43 +819,30 @@ const styles = StyleSheet.create({
   // ── Grid ──
   listContent: {
     paddingHorizontal: GRID_PADDING,
-    paddingTop: GRID_PADDING,
+    paddingTop: 8,
     paddingBottom: 100,
   },
   columnWrapper: { gap: GRID_GAP },
   gridCell: {
     width: CELL_SIZE,
     height: CELL_SIZE,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#D9D9D9',
     marginBottom: GRID_GAP,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.03)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 4,
   },
-  cellImage: { width: '100%', height: '100%', borderRadius: 16 },
+  cellImage: { width: '100%', height: '100%' },
 
   // ── Empty state ──
   emptyState: {
-    paddingTop: 80, alignItems: 'center', paddingHorizontal: 40,
+    height: 541,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyTitle: {
-    fontSize: 20,
+    fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
-    marginBottom: 8,
+    color: '#999999', // From screenshot
+    lineHeight: 28,
     textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    color: colors.darkGrey,
-    textAlign: 'center',
-    lineHeight: 22,
   },
   retryBtn: {
     marginTop: 20,
@@ -575,5 +871,224 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     color: colors.darkGrey,
     marginTop: 8,
+  },
+
+  // ── Add Item Flow ──
+  addPage: {
+    flex: 1,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    paddingTop: 24,
+    paddingBottom: 110,
+  },
+  addHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: SCREEN_WIDTH - 40, // same as viewfinderContainer so edges align
+    height: 40,
+    marginBottom: 36,
+  },
+  scanTitle: {
+    fontSize: 24,
+    fontFamily: fonts.bold,
+    color: colors.primary,
+    lineHeight: 24, // Matches 24px baseline better on RN than generic 21 for 24px font
+  },
+  viewfinderContainer: {
+    width: SCREEN_WIDTH - 40,
+    height: 530,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
+    borderRadius: 36,
+    overflow: 'hidden',
+    alignSelf: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+    backgroundColor: '#FAFAFA',
+  },
+  scannerCorner: {
+    position: 'absolute',
+    width: 40,
+    height: 40,
+    borderColor: '#FFFFFF',
+  },
+  topLeft: {
+    top: 32,
+    left: 32,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderTopLeftRadius: 16,
+  },
+  topRight: {
+    top: 32,
+    right: 32,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderTopRightRadius: 16,
+  },
+  bottomLeft: {
+    bottom: 32,
+    left: 32,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: 16,
+  },
+  bottomRight: {
+    bottom: 32,
+    right: 32,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: 16,
+  },
+  cameraControls: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: SCREEN_WIDTH,
+    paddingHorizontal: 40,
+  },
+  libraryBtn: {
+    width: 68,
+    height: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  controlSpacer: {
+    width: 68,
+    height: 68,
+  },
+  previewControls: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: SCREEN_WIDTH,
+    paddingHorizontal: 54, // Match scan page offset
+  },
+  cancelCircle: {
+    width: 93,
+    height: 93,
+    borderRadius: 46.5,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+  },
+  confirmCircle: {
+    width: 93,
+    height: 93,
+    borderRadius: 46.5,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+
+  // ── Edit Item ──
+  editImageBox: {
+    width: SCREEN_WIDTH - 40,
+    height: 477,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
+    borderRadius: 36,
+    backgroundColor: '#FAFAFA',
+    marginBottom: 20,
+    overflow: 'hidden',
+  },
+
+  // Material Design Outlined Text Field
+  outlinedField: {
+    width: SCREEN_WIDTH - 40,
+    marginBottom: 20,
+    position: 'relative',
+  },
+  outlinedLabel: {
+    position: 'absolute',
+    top: -9,
+    left: 12,
+    backgroundColor: '#fff',
+    paddingHorizontal: 4,
+    fontSize: 12,
+    fontFamily: fonts.medium,
+    color: colors.primary,
+    zIndex: 1,
+  },
+  outlinedInput: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 4,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 14,
+    fontSize: 16,
+    fontFamily: fonts.regular,
+    color: colors.textPrimary,
+  },
+
+  // Tags section
+  editTagsRow: {
+    width: SCREEN_WIDTH - 40,
+    marginBottom: 20,
+  },
+  editTagsTitle: {
+    fontSize: 16,
+    fontFamily: fonts.medium,
+    color: colors.primary,
+    lineHeight: 21,
+    marginBottom: 10,
+  },
+  editTagsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  editTag: {
+    height: 32,
+    paddingHorizontal: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#E5E5E5',
+    borderRadius: 16,
+  },
+  editTagActive: {
+    backgroundColor: colors.primary,
+  },
+  editTagText: {
+    fontSize: 13,
+    fontFamily: fonts.bold,
+    color: colors.primary,
+  },
+  editTagTextActive: {
+    color: '#fff',
+  },
+  editSubmitBtn: {
+    width: SCREEN_WIDTH - 40,
+    height: 56,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginTop: 20,
+  },
+  editSubmitText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: '#fff',
   },
 });

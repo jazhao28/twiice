@@ -269,7 +269,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             <Ionicons name="arrow-back-outline" size={24} color={colors.primary} />
           </TouchableOpacity>
           <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
-          <TouchableOpacity onPress={() => setFlowState('preview')} activeOpacity={0.8}>
+          <TouchableOpacity onPress={confirmCompare} activeOpacity={0.8}>
             <Ionicons name="sync-outline" size={32} color={colors.primary} />
           </TouchableOpacity>
         </View>
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     marginBottom: 36,
   },
   viewfinderContainer: {
-    width: SCREEN_WIDTH - 24,
+    width: SCREEN_WIDTH - 40,
     height: 530,
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.08)',
@@ -545,13 +545,6 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 24,
     backgroundColor: '#FFF',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.03)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    elevation: 3,
   },
   resultsBackCircle: {
     width: 36,
@@ -575,42 +568,30 @@ const styles = StyleSheet.create({
   yourMatchesBox: {
     width: Math.min(SCREEN_WIDTH * 0.9, 354),
     height: Math.min(SCREEN_HEIGHT * 0.52, 528.8),
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#D9D9D9',
     borderRadius: 36,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.06)',
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    elevation: 5,
   },
   matchedItemBox: {
     width: Math.min(SCREEN_WIDTH * 0.85, 316),
     height: Math.min(SCREEN_HEIGHT * 0.38, 357.5),
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: 'rgba(43, 82, 237, 0.15)',
-    borderRadius: 48,
+    backgroundColor: '#FFF',
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: 40,
     alignItems: 'center',
     marginTop: -Math.min(SCREEN_HEIGHT * 0.16, 160),
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.1,
-    shadowRadius: 32,
-    elevation: 12,
   },
   matchedItemThumbContainer: {
-    width: '55%',
-    height: '55%',
-    marginTop: '6%',
-    backgroundColor: '#F5F6F8',
-    borderRadius: 24,
+    width: 172,
+    height: 220,
+    marginTop: 28,
+    backgroundColor: '#D9D9D9',
+    borderRadius: 12,
     overflow: 'hidden',
-    marginBottom: '6%',
+    marginBottom: 24,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.05)',
+    borderColor: '#000',
   },
   matchedItemName: {
     fontSize: 24,
