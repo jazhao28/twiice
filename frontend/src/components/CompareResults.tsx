@@ -81,7 +81,7 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
             <TouchableOpacity
               style={styles.deleteButton}
               onPress={onDelete}
-              activeOpacity={0.85}
+              activeOpacity={1}
             >
               <Text style={styles.deleteButtonText}>DELETE ITEM</Text>
             </TouchableOpacity>

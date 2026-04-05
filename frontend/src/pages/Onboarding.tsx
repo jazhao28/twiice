@@ -197,7 +197,7 @@ function OnboardingSlide({
 
         {/* Slide 1 only: "here's how →" */}
         {slide.ctaLabel ? (
-          <TouchableOpacity style={slideStyles.ctaWrap} onPress={onNext} activeOpacity={0.75}>
+          <TouchableOpacity style={slideStyles.ctaWrap} onPress={onNext} activeOpacity={1}>
             <Text style={slideStyles.ctaBase}>
               <Text style={slideStyles.ctaBold}>{slide.ctaLabel}</Text>
               <Text style={slideStyles.ctaArrow}>{' →'}</Text>
@@ -226,7 +226,7 @@ function OnboardingSlide({
         <TouchableOpacity
           style={slideStyles.getStartedBtn}
           onPress={onComplete}
-          activeOpacity={0.85}
+          activeOpacity={1}
         >
           <Text style={slideStyles.getStartedText}>Let's get started!</Text>
         </TouchableOpacity>
@@ -360,7 +360,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Skip — top right, hidden on last slide */}
       {activeIndex < SLIDES.length - 1 ? (
-        <TouchableOpacity style={styles.skipBtn} onPress={onComplete} activeOpacity={0.7}>
+        <TouchableOpacity style={styles.skipBtn} onPress={onComplete} activeOpacity={1}>
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       ) : null}

@@ -15,6 +15,7 @@ import Home from './src/pages/Home';
 import Closet from './src/pages/Closet';
 import Navbar from './src/components/Navbar';
 import Onboarding from './src/pages/Onboarding';
+import Account from './src/pages/Account';
 import {
   getStoredUser,
   getAccessToken,
@@ -40,98 +41,7 @@ interface User {
   picture?: string;
 }
 
-function AccountScreen({ user, onLogout, onResetOnboarding }: { user: User | null; onLogout: () => void; onResetOnboarding: () => void }) {
-  return (
-    <SafeAreaView style={accountStyles.container} edges={['top']}>
-      <Text style={accountStyles.title}>Account</Text>
-      <View style={accountStyles.card}>
-        {user?.picture ? (
-          <Image source={{ uri: user.picture }} style={accountStyles.avatar} />
-        ) : (
-          <View style={accountStyles.avatarPlaceholder}>
-            <Text style={accountStyles.avatarInitial}>
-              {user?.name?.[0]?.toUpperCase() ?? '?'}
-            </Text>
-          </View>
-        )}
-        <Text style={accountStyles.name}>{user?.name ?? '—'}</Text>
-        <Text style={accountStyles.email}>{user?.email ?? '—'}</Text>
-      </View>
-      <TouchableOpacity style={accountStyles.logoutBtn} onPress={onLogout} activeOpacity={0.8}>
-        <Text style={accountStyles.logoutText}>Sign Out</Text>
-      </TouchableOpacity>
 
-      <TouchableOpacity style={accountStyles.resetBtn} onPress={onResetOnboarding} activeOpacity={0.8}>
-        <Text style={accountStyles.resetText}>Debug: Reset App & Onboarding</Text>
-      </TouchableOpacity>
-    </SafeAreaView>
-  );
-}
-
-const accountStyles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-    paddingHorizontal: layout.marginHorizontal,
-  },
-  title: {
-    ...typography.h1,
-    color: colors.textPrimary,
-    marginTop: layout.marginBottom,
-    marginBottom: layout.sectionGap,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 28,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.03)',
-    marginBottom: layout.sectionGap,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 3,
-  },
-  avatar: { width: 80, height: 80, borderRadius: 40, marginBottom: 16 },
-  avatarPlaceholder: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  avatarInitial: { fontSize: 32, fontFamily: fonts.bold, color: colors.textOnPrimary },
-  name: { ...typography.h2, color: colors.textPrimary, marginBottom: 6 },
-  email: { ...typography.body, color: colors.darkGrey },
-  logoutBtn: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingVertical: 18,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,59,48,0.1)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  logoutText: { fontSize: 14, fontFamily: fonts.bold, color: colors.error },
-  resetBtn: {
-    backgroundColor: 'transparent',
-    borderRadius: 16,
-    paddingVertical: 18,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.05)',
-    marginTop: 12,
-  },
-  resetText: { fontSize: 14, fontFamily: fonts.medium, color: colors.darkGrey },
-});
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -208,28 +118,7 @@ export default function App() {
     );
   };
 
-  const handleResetOnboarding = async () => {
-    Alert.alert(
-      'Reset App',
-      'This will clear your login and show the onboarding screens again. Are you sure?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset',
-          style: 'destructive',
-          onPress: async () => {
-             await clearAuth();
-             await SecureStore.deleteItemAsync('hasSeenOnboarding');
-             setIsAuthenticated(false);
-             setUser(null);
-             setAccessToken('');
-             setScreen('upload');
-             setHasSeenOnboardingState(false);
-          }
-        }
-      ]
-    );
-  };
+
 
   if (isLoading || !fontsLoaded || hasSeenOnboarding === null) {
     return (
@@ -279,7 +168,7 @@ export default function App() {
           <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
         </View>
         <View style={[styles.screen, screen !== 'account' && styles.hidden]}>
-          <AccountScreen user={user} onLogout={handleLogout} onResetOnboarding={handleResetOnboarding} />
+          <Account user={user} onLogout={handleLogout} />
         </View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />

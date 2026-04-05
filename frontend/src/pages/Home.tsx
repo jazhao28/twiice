@@ -151,14 +151,14 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             <TouchableOpacity
               style={styles.permissionBtn}
               onPress={requestCameraPermission}
-              activeOpacity={0.85}
+              activeOpacity={1}
             >
               <Text style={styles.permissionBtnText}>Grant Access</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.permissionBtn, styles.permissionBtnSecondary]}
               onPress={pickFromLibrary}
-              activeOpacity={0.85}
+              activeOpacity={1}
             >
               <Text style={styles.permissionBtnTextSecondary}>Upload from Library</Text>
             </TouchableOpacity>
@@ -185,7 +185,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         {/* Bottom controls: library | shutter | spacer */}
         <View style={styles.cameraControls}>
           {/* Library icon — 68 × 68 */}
-          <TouchableOpacity style={styles.libraryBtn} onPress={pickFromLibrary} activeOpacity={0.8}>
+          <TouchableOpacity style={styles.libraryBtn} onPress={pickFromLibrary} activeOpacity={1}>
             <Image 
               source={require('../../assets/icons/add_image_icon.png')} 
               style={{ width: '100%', height: '100%' }} 
@@ -194,7 +194,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           </TouchableOpacity>
 
           {/* Shutter — 93 × 93 */}
-          <TouchableOpacity onPress={takePicture} activeOpacity={0.85}>
+          <TouchableOpacity onPress={takePicture} activeOpacity={1}>
             <Image 
               source={require('../../assets/icons/shutter.png')} 
               style={{ width: 93, height: 93 }} 
@@ -222,10 +222,10 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         </View>
 
         <View style={styles.previewControls}>
-          <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={0.8}>
+          <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={1}>
             <Ionicons name="close" size={48} color={colors.primary} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={0.8}>
+          <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={1}>
             <Ionicons name="checkmark" size={48} color={colors.textOnPrimary} />
           </TouchableOpacity>
         </View>
@@ -265,11 +265,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#FFF' }} edges={['top']}>
         <View style={styles.resultsOverlayHeader}>
-          <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={0.8}>
+          <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={1}>
             <Ionicons name="arrow-back-outline" size={24} color={colors.primary} />
           </TouchableOpacity>
           <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
-          <TouchableOpacity onPress={confirmCompare} activeOpacity={0.8}>
+          <TouchableOpacity onPress={confirmCompare} activeOpacity={1}>
             <Ionicons name="sync-outline" size={32} color={colors.primary} />
           </TouchableOpacity>
         </View>

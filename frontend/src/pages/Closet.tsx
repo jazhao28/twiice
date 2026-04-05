@@ -261,7 +261,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         <TouchableOpacity
           style={styles.gridCell}
           onPress={() => setConfirmDeleteItem(item)}
-          activeOpacity={0.7}
+          activeOpacity={1}
         >
           <Image
             source={{ uri: item.thumbnail_url || item.url }}
@@ -282,7 +282,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       <TouchableOpacity
         style={styles.gridCell}
         onPress={() => openDetail(item)}
-        activeOpacity={0.85}
+        activeOpacity={1}
       >
         <Image
           source={{ uri: item.thumbnail_url || item.url }}
@@ -335,10 +335,10 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           </View>
 
           <View style={styles.cameraControls}>
-            <TouchableOpacity style={styles.libraryBtn} onPress={pickFromLibrary} activeOpacity={0.8}>
+            <TouchableOpacity style={styles.libraryBtn} onPress={pickFromLibrary} activeOpacity={1}>
               <Image source={require('../../assets/icons/add_image_icon.png')} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
             </TouchableOpacity>
-            <TouchableOpacity onPress={takePhoto} activeOpacity={0.85}>
+            <TouchableOpacity onPress={takePhoto} activeOpacity={1}>
               <Image source={require('../../assets/icons/shutter.png')} style={{ width: 93, height: 93 }} resizeMode="contain" />
             </TouchableOpacity>
             <View style={styles.controlSpacer} />
@@ -357,10 +357,10 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           </View>
 
           <View style={styles.previewControls}>
-            <TouchableOpacity style={styles.cancelCircle} onPress={cancelAdd} activeOpacity={0.8}>
+            <TouchableOpacity style={styles.cancelCircle} onPress={cancelAdd} activeOpacity={1}>
               <Ionicons name="close" size={48} color={colors.primary} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.confirmCircle} onPress={confirmPreview} activeOpacity={0.8}>
+            <TouchableOpacity style={styles.confirmCircle} onPress={confirmPreview} activeOpacity={1}>
               <Ionicons name="checkmark" size={48} color={colors.textOnPrimary} />
             </TouchableOpacity>
           </View>
@@ -428,7 +428,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             </View>
 
             {/* Submit */}
-            <TouchableOpacity style={styles.editSubmitBtn} onPress={submitItem} disabled={uploading} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.editSubmitBtn} onPress={submitItem} disabled={uploading} activeOpacity={1}>
               {uploading
                 ? <ActivityIndicator color="#fff" />
                 : <Text style={styles.editSubmitText}>Add to Closet</Text>
@@ -448,7 +448,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
               <TouchableOpacity
                 style={styles.headerIconBtn}
                 onPress={deleteMode ? undefined : openAddCamera}
-                activeOpacity={0.8}
+                activeOpacity={1}
                 disabled={uploading || deleteMode}
               >
                 {!deleteMode && (
@@ -462,7 +462,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
               <TouchableOpacity
                 style={styles.headerIconBtn}
                 onPress={() => setDeleteMode(prev => !prev)}
-                activeOpacity={0.7}
+                activeOpacity={1}
               >
                 {deleteMode
                   ? <Ionicons name="close-outline" size={40} color={colors.primary} />
@@ -502,7 +502,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
                   key={cat}
                   style={[styles.filterChip, active && styles.filterChipActive]}
                   onPress={() => setActiveCategory(cat)}
-                  activeOpacity={0.75}
+                  activeOpacity={1}
                 >
                   <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
                     {cat}
@@ -617,7 +617,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
                 <TouchableOpacity
                   style={[styles.confirmBtn, styles.confirmBtnNo]}
                   onPress={() => setConfirmDeleteItem(null)}
-                  activeOpacity={0.8}
+                  activeOpacity={1}
                 >
                   <Text style={styles.confirmBtnTextNo}>No</Text>
                 </TouchableOpacity>
@@ -636,7 +636,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
                       Alert.alert('Error', 'Failed to delete item');
                     }
                   }}
-                  activeOpacity={0.8}
+                  activeOpacity={1}
                 >
                   <Text style={styles.confirmBtnTextYes}>Yes</Text>
                 </TouchableOpacity>

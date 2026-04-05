@@ -170,7 +170,7 @@ export default function ItemDetailModal({
                 {/* edit.png — 32×32 */}
                 <TouchableOpacity
                   onPress={openEdit}
-                  activeOpacity={0.7}
+                  activeOpacity={1}
                   disabled={saving}
                   style={{ width: 32, height: 32 }}
                 >
@@ -186,7 +186,7 @@ export default function ItemDetailModal({
                 {/* X — 40×40 */}
                 <TouchableOpacity
                   onPress={onClose}
-                  activeOpacity={0.7}
+                  activeOpacity={1}
                   style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginLeft: 8 }}
                 >
                   <Ionicons name="close-outline" size={40} color={colors.primary} />
@@ -196,7 +196,7 @@ export default function ItemDetailModal({
               /* X — 40×40 in edit mode */
               <TouchableOpacity
                 onPress={cancelEdit}
-                activeOpacity={0.7}
+                activeOpacity={1}
                 style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Ionicons name="close-outline" size={40} color={colors.primary} />
@@ -271,6 +271,7 @@ export default function ItemDetailModal({
                       key={tag}
                       onPress={() => toggleTag(tag)}
                       style={[styles.editTag, editTags.includes(tag) && styles.editTagActive]}
+                      activeOpacity={1}
                     >
                       <Text style={[styles.editTagText, editTags.includes(tag) && styles.editTagTextActive]}>{tag}</Text>
                     </TouchableOpacity>
@@ -292,7 +293,7 @@ export default function ItemDetailModal({
               </View>
 
               {/* Save Changes */}
-              <TouchableOpacity style={styles.actionBtn} onPress={saveEdit} activeOpacity={0.85}>
+              <TouchableOpacity style={styles.actionBtn} onPress={saveEdit} activeOpacity={1}>
                 {saving
                   ? <ActivityIndicator color="#fff" />
                   : <Text style={styles.actionBtnText}>Save Changes</Text>
@@ -303,7 +304,7 @@ export default function ItemDetailModal({
               <TouchableOpacity
                 style={[styles.actionBtn, styles.deleteBtn]}
                 onPress={handleDelete}
-                activeOpacity={0.85}
+                activeOpacity={1}
                 disabled={deleting}
               >
                 {deleting

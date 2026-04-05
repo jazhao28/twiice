@@ -21,7 +21,7 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
         <TouchableOpacity
           style={[styles.tab, scanActive && styles.tabActive]}
           onPress={() => onChangeScreen('upload')}
-          activeOpacity={0.7}
+          activeOpacity={1}
         >
           <Image
             source={scanActive ? require('../../assets/icons/camera_active.png') : require('../../assets/icons/camera_inactive.png')}
@@ -34,7 +34,7 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
         <TouchableOpacity
           style={[styles.tab, closetActive && styles.tabActive]}
           onPress={() => onChangeScreen('closet')}
-          activeOpacity={0.7}
+          activeOpacity={1}
         >
           <Image
             source={closetActive ? require('../../assets/icons/hanger_active.png') : require('../../assets/icons/hanger_inactive.png')}
@@ -47,11 +47,11 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
         <TouchableOpacity
           style={[styles.tab, profileActive && styles.tabActive]}
           onPress={() => onChangeScreen('account')}
-          activeOpacity={0.7}
+          activeOpacity={1}
         >
           <Image
             source={profileActive ? require('../../assets/icons/profile_active.png') : require('../../assets/icons/profile_inactive.png')}
-            style={[styles.icon, { transform: [{ scale: 0.85 }] }]}
+            style={{ width: 24, height: 24 }}
             resizeMode="contain"
           />
           <Text style={[styles.label, profileActive && styles.labelActive]}>Profile</Text>

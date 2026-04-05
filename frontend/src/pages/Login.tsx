@@ -93,7 +93,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           onError={handleError}
           text="Log in with Apple"
         />
-        <TouchableOpacity style={styles.createAccountBtn} activeOpacity={0.8}>
+        <TouchableOpacity style={styles.createAccountBtn} activeOpacity={1}>
           <Text style={styles.createAccountText}>Create an account</Text>
         </TouchableOpacity>
       </View>

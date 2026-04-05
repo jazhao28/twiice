@@ -47,7 +47,7 @@ export function GoogleSignInButton({
       style={[styles.button, loading && styles.buttonDisabled]}
       onPress={handlePress}
       disabled={loading}
-      activeOpacity={0.8}
+      activeOpacity={1}
     >
       {loading ? (
         <ActivityIndicator size="small" color={colors.textOnPrimary} />
