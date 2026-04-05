@@ -8,7 +8,8 @@ requests
 pyjwt
 numpy
 Pillow
-torch
-torchvision
-open_clip_torch
+# torch
+# torchvision
+# open_clip_torch
 faiss-cpu
+supabase

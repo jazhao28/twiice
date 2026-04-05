@@ -1,43 +1,25 @@
-"""
-backend.pipeline.process_image
-
-Single entrypoint for all image-pipeline operations used by the routes:
-  - add_to_index      : upload flow  → embed + store in per-user FAISS index
-  - remove_from_index : delete flow  → soft-delete from FAISS + remove mapping
-  - process_image     : compare flow → embed query image → ANN search → results
-
-Routes should ONLY import from this module, never from ann/ or embeddings/
-directly.  This keeps branching minimal and errors predictable.
-"""
-
+# Single entrypoint for all image-pipeline operations
 import os
 import json
 import logging
 from typing import Any, Dict, List
 
-from embeddings.extractor import get_embedding
-from ann.ann_index import PerUserIndexManager
+from backend.app.services.similarity_service import (
+    find_similar_items,
+    add_item_embedding,
+    remove_from_ann_index,
+)
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # Index + mapping storage
-# ---------------------------------------------------------------------------
-
 _BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 _ANN_DIR = os.path.join(_BASE_DIR, "data", "ann_indices")
 os.makedirs(_ANN_DIR, exist_ok=True)
 
-_index_manager = PerUserIndexManager(base_path=_ANN_DIR)
-
-
-# ---------------------------------------------------------------------------
-# ID mapping helpers  (FAISS int id  ↔  external id, i.e. s3_key)
-# ---------------------------------------------------------------------------
-
+# ID mapping helpers (FAISS int id ↔ external id, i.e. s3_key)
 def _mapping_path(user_id: str) -> str:
     return os.path.join(_ANN_DIR, f"user_{user_id}.mapping.json")
-
 
 def _load_mapping(user_id: str) -> Dict[str, str]:
     path = _mapping_path(user_id)
@@ -46,16 +28,11 @@ def _load_mapping(user_id: str) -> Dict[str, str]:
     with open(path, "r") as f:
         return json.load(f)
 
-
 def _save_mapping(user_id: str, mapping: Dict[str, str]) -> None:
     with open(_mapping_path(user_id), "w") as f:
         json.dump(mapping, f, indent=2)
 
-
-# ---------------------------------------------------------------------------
 # Public API — routes should only call these three functions
-# ---------------------------------------------------------------------------
-
 def add_to_index(user_id: str, s3_key: str, image_bytes: bytes) -> int:
     """
     Called after a successful S3 upload.
@@ -64,16 +41,13 @@ def add_to_index(user_id: str, s3_key: str, image_bytes: bytes) -> int:
 
     Returns the internal integer id assigned to this embedding.
     """
-    embedding = get_embedding(image_bytes)
-
     mapping = _load_mapping(user_id)
     next_id = max((int(k) for k in mapping), default=-1) + 1
 
-    # PerUserIndexManager.add_embedding(embedding_id, user_id, vector)
-    _index_manager.add_embedding(
-        embedding_id=next_id,
+    add_item_embedding(
         user_id=user_id,
-        vector=embedding,
+        embedding_id=next_id,
+        image_bytes=image_bytes,
     )
 
     mapping[str(next_id)] = s3_key
@@ -81,7 +55,6 @@ def add_to_index(user_id: str, s3_key: str, image_bytes: bytes) -> int:
 
     logger.info("Indexed image %s for user %s (internal_id=%d)", s3_key, user_id, next_id)
     return next_id
-
 
 def remove_from_index(user_id: str, s3_key: str) -> bool:
     """
@@ -104,9 +77,8 @@ def remove_from_index(user_id: str, s3_key: str) -> bool:
         logger.warning("s3_key %s not found in mapping for user %s", s3_key, user_id)
         return False
 
-    # PerUserIndexManager.delete_embedding(embedding_id, user_id)
-    _index_manager.delete_embedding(
-        embedding_id=int(internal_id),
+    remove_from_ann_index(
+        image_id=int(internal_id),
         user_id=user_id,
     )
 
@@ -116,10 +88,9 @@ def remove_from_index(user_id: str, s3_key: str) -> bool:
     logger.info("Removed image %s from index for user %s", s3_key, user_id)
     return True
 
-
 def process_image(user_id: str, image_bytes: bytes, k: int = 5) -> Dict[str, Any]:
     """
-    Compare pipeline:  image bytes → CLIP embedding → per-user FAISS search → results.
+    Compare pipeline: image bytes → similarity service → per-user FAISS search → results
 
     Returns:
         { "results": [ { "id": <s3_key>, "score": <float> }, ... ] }
@@ -131,12 +102,10 @@ def process_image(user_id: str, image_bytes: bytes, k: int = 5) -> Dict[str, Any
     if not mapping:
         return {"results": []}
 
-    query_vec = get_embedding(image_bytes)
-
-    # PerUserIndexManager.query(vector, user_id, k) → (ids, scores)
-    ids, scores = _index_manager.query(
-        vector=query_vec,
+    ids, scores = find_similar_items(
         user_id=user_id,
+        image_bytes=image_bytes,
+        text=None,
         k=k,
     )
 

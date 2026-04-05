@@ -1,16 +1,17 @@
 """
-Image routes: /upload, /compare, /list-files, /closet, /delete
+Image routes: /upload, /compare, /list-files, /item/<id>, /closet, /delete
 
 Every route is @require_auth.
 Every response is clean JSON on success or { "error": "..." } on failure.
-All pipeline operations go through pipeline.process_image.
-All S3 operations go through storage.aws_s3.
+All pipeline operations go through backend.pipeline.process_image.
+All S3 operations go through backend.storage.aws_s3.
 """
 
 from flask import Blueprint, request, jsonify
 import base64
 import logging
 import uuid
+import os
 
 from ..utils.helpers import allowed_file
 from ..utils.auth import require_auth
@@ -30,7 +31,7 @@ def upload(current_user):
     """
     Upload a clothing image.
     Expects: multipart form-data with 'file'.
-    Flow: validate → S3 upload → index into FAISS (best-effort) → return s3_key.
+    Flow: validate → S3 upload → index into FAISS → return s3_key.
     """
     user_id = current_user["user_id"]
 
@@ -50,9 +51,9 @@ def upload(current_user):
     description = request.form.get('description') or None
 
     try:
-        from storage.aws_s3 import upload_image, download_image
-        from pipeline.process_image import add_to_index
-
+        from backend.storage.aws_s3 import upload_image, download_image
+        from backend.pipeline.process_image import add_to_index
+        
         image_id = uuid.uuid4().hex
         s3_key = upload_image(file, user_id, image_id, save_to_closet=save_to_closet, category=category, name=name, description=description)
         if not s3_key:
@@ -62,10 +63,13 @@ def upload(current_user):
             img_bytes = download_image(s3_key)
             add_to_index(user_id=user_id, s3_key=s3_key, image_bytes=img_bytes)
         except Exception as index_err:
-            # FAISS indexing is best-effort; the S3 upload already succeeded.
             logger.warning("FAISS indexing failed for %s (non-fatal): %s", s3_key, index_err)
 
-        return jsonify({"image_id": image_id, "user_id": user_id, "s3_key": s3_key}), 201
+        return jsonify({
+            "user_id": user_id,
+            "image_id": image_id,
+            "s3_key": s3_key,
+        }), 201
 
     except Exception as e:
         logger.exception("Upload failed for user %s", user_id)
@@ -83,7 +87,6 @@ def compare(current_user):
     Find similar items in the user's closet.
     Accepts: multipart 'file' OR JSON { "image_base64": "...", "filename": "x.jpg" }.
     Query param: ?k=5 (number of results).
-    Returns: { "results": [ { "id": <s3_key>, "score": <float> }, ... ] }
     """
     user_id = current_user["user_id"]
 
@@ -103,6 +106,7 @@ def compare(current_user):
         if not allowed_file(f.filename):
             return jsonify({"error": "File type not allowed"}), 400
         img_bytes = f.read()
+
     else:
         data = request.get_json(silent=True) or {}
         b64 = data.get("image_base64")
@@ -124,7 +128,7 @@ def compare(current_user):
         return jsonify({"error": "Empty image"}), 400
 
     try:
-        from pipeline.process_image import process_image
+        from backend.pipeline.process_image import process_image
         out = process_image(user_id=user_id, image_bytes=img_bytes, k=k)
         return jsonify({"results": out.get("results", [])}), 200
 
@@ -142,16 +146,15 @@ def compare(current_user):
 @image_bp.route("/list-files", methods=["GET"])
 @require_auth
 def list_files(current_user):
-    """
-    List all clothing images for the authenticated user.
-    Returns: { "user_id": "...", "images": [ { s3_key, filename, url }, ... ] }
-    """
     user_id = current_user["user_id"]
 
     try:
-        from storage.aws_s3 import list_user_images
+        from backend.storage.aws_s3 import list_user_images
         images = list_user_images(user_id)
-        return jsonify({"user_id": user_id, "images": images}), 200
+        return jsonify({
+            "user_id": user_id,
+            "images": images,
+        }), 200
 
     except Exception as e:
         logger.exception("List files failed for user %s", user_id)
@@ -159,102 +162,127 @@ def list_files(current_user):
 
 
 # --------------------------------------------------------------------------
-# GET /closet
+# DELETE /delete
+# --------------------------------------------------------------------------
+
+@image_bp.route("/delete", methods=["DELETE"])
+@require_auth
+def delete(current_user):
+    """
+    Delete a clothing image from both S3 and the FAISS index.
+    Expects JSON: { "image_id": "..." } or { "s3_key": "..." }
+    """
+    user_id = current_user["user_id"]
+
+    data = request.get_json(silent=True) or {}
+    image_id = data.get("image_id", "").strip()
+    s3_key = data.get("s3_key", "").strip()
+
+    if not image_id and not s3_key:
+        return jsonify({"error": "Missing image_id or s3_key"}), 400
+
+    try:
+        from backend.pipeline.process_image import remove_from_index
+        from backend.storage.aws_s3 import delete_image
+        from backend.database.supabase_client import supabase
+
+        if image_id:
+            res = supabase.table("closet_items") \
+                .select("image_id, s3_key") \
+                .eq("image_id", image_id) \
+                .eq("user_id", user_id) \
+                .single() \
+                .execute()
+        else:
+            res = supabase.table("closet_items") \
+                .select("image_id, s3_key") \
+                .eq("s3_key", s3_key) \
+                .eq("user_id", user_id) \
+                .single() \
+                .execute()
+
+        if not res.data:
+            return jsonify({"error": "Item not found or unauthorized"}), 404
+
+        image_id = res.data["image_id"]
+        s3_key = res.data["s3_key"]
+
+        remove_from_index(user_id=user_id, s3_key=s3_key)
+
+        if not delete_image(user_id, image_id):
+            return jsonify({"error": "Delete failed"}), 500
+
+        return jsonify({"deleted": image_id}), 200
+
+    except Exception as e:
+        logger.exception("Delete failed for user %s, image_id %s", user_id, image_id)
+        return jsonify({"error": f"Delete failed: {str(e)}"}), 500
+
+
+# --------------------------------------------------------------------------
+# PATCH /item/<id> (Metadata Update)
+# --------------------------------------------------------------------------
+
+@image_bp.route("/item/<image_id>", methods=["PATCH"])
+@require_auth
+def update_item(current_user, image_id):
+    """
+    Update metadata (e.g., category, notes) in Supabase.
+    Expects JSON payload.
+    """
+    user_id = current_user["user_id"]
+    data = request.get_json(silent=True) or {}
+    
+    if not data:
+        return jsonify({"error": "No update data provided"}), 400
+
+    try:
+        from backend.database.supabase_client import supabase
+        
+        response = supabase.table("closet_items") \
+            .update(data) \
+            .eq("image_id", image_id) \
+            .eq("user_id", user_id) \
+            .execute()
+
+        if not response.data:
+            return jsonify({"error": "Item not found or unauthorized"}), 404
+
+        return jsonify({"message": "Metadata updated successfully"}), 200
+    except Exception as e:
+        logger.error(f"Update failed for item {image_id}: {str(e)}")
+        return jsonify({"error": "Update failed"}), 500
+    
+
+# --------------------------------------------------------------------------
+# GET /closet (Pagination)
 # --------------------------------------------------------------------------
 
 @image_bp.route("/closet", methods=["GET"])
 @require_auth
-def get_closet(current_user):
+def list_closet_paginated(current_user):
     """
-    GET /closet
-    Returns: { items: [{ s3_key, filename, uploaded_at, url, thumbnail_url, ... }], count: N }
-    """
-    user_id = current_user["user_id"]
-
-    try:
-        from storage.aws_s3 import list_user_images
-        images = list_user_images(user_id)
-        return jsonify({"items": images, "count": len(images)}), 200
-
-    except Exception as e:
-        logger.error(f"Error fetching closet for user {user_id}: {str(e)}")
-        return jsonify({"error": f"Failed to load closet: {str(e)}"}), 500
-
-
-# --------------------------------------------------------------------------
-# DELETE /closet/<s3_key>
-# --------------------------------------------------------------------------
-
-@image_bp.route("/closet/<path:s3_key>", methods=["DELETE"])
-@require_auth
-def delete_closet_item(current_user, s3_key):
-    """
-    DELETE /closet/<s3_key>
-    Deletes a specific item from the user's closet by its S3 key.
+    List clothing images for the user with support for pagination.
+    Query Params: ?page=1&page_size=20
     """
     user_id = current_user["user_id"]
-
-    user_prefix = f"users/{user_id}/images/"
-    if not s3_key.startswith(user_prefix):
-        return jsonify({"error": "Access denied. You can only delete your own images."}), 403
-
     try:
-        import os as _os
-        from storage.aws_s3 import delete_image
-        from pipeline.process_image import remove_from_index
+        page = int(request.args.get("page", 1))
+        page_size = int(request.args.get("page_size", 20))
+        
+        if page < 1 or page_size < 1:
+            return jsonify({"error": "page and page_size must be >= 1"}), 400
+            
+        from backend.storage.aws_s3 import list_user_images
+        items = list_user_images(user_id, page=page, page_size=page_size)
 
-        filename = s3_key.split("/")[-1]
-        image_id = _os.path.splitext(filename)[0]
-
-        success = delete_image(user_id, image_id)
-        if success:
-            remove_from_index(user_id=user_id, s3_key=s3_key)
-            logger.info(f"User {user_id} deleted closet item: {s3_key}")
-            return jsonify({"message": "Item deleted successfully"}), 200
-        else:
-            return jsonify({"error": "Delete failed"}), 500
+        return jsonify({
+            "user_id": user_id,
+            "page": page,
+            "page_size": page_size,
+            "items": items,
+        }), 200
 
     except Exception as e:
-        logger.error(f"Error deleting closet item {s3_key}: {str(e)}")
-        return jsonify({"error": str(e)}), 500
-
-
-# --------------------------------------------------------------------------
-# PATCH /closet/<s3_key>
-# --------------------------------------------------------------------------
-
-@image_bp.route("/closet/<path:s3_key>", methods=["PATCH"])
-@require_auth
-def update_closet_item(current_user, s3_key):
-    """
-    PATCH /closet/<s3_key>
-    Updates name, category, and/or description for a closet item.
-    Expects JSON: { "name": "...", "category": "...", "description": "..." }
-    """
-    user_id = current_user["user_id"]
-
-    user_prefix = f"users/{user_id}/images/"
-    if not s3_key.startswith(user_prefix):
-        return jsonify({"error": "Access denied"}), 403
-
-    data = request.get_json(silent=True) or {}
-
-    import os as _os
-    filename = s3_key.split("/")[-1]
-    image_id = _os.path.splitext(filename)[0]
-
-    try:
-        from storage.aws_s3 import update_item_metadata
-        update_item_metadata(
-            user_id, image_id,
-            name=data.get('name'),
-            category=data.get('category'),
-            description=data.get('description'),
-        )
-        return jsonify({"message": "Updated successfully"}), 200
-
-    except ValueError as e:
-        return jsonify({"error": str(e)}), 404
-    except Exception as e:
-        logger.error(f"Error updating closet item {s3_key}: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        logger.exception("Paginated list failed for user %s", user_id)
+        return jsonify({"error": f"Failed to list closet: {str(e)}"}), 500
