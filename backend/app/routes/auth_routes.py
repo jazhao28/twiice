@@ -4,8 +4,8 @@ from google.auth.transport import requests as google_requests
 import jwt
 from jwt import PyJWKClient
 import os
-from ..utils.auth import generate_jwt_token, require_auth
-from ..services.user_service import find_or_create_user, find_or_create_user_apple, get_user_by_id
+from app.utils.auth import generate_jwt_token, require_auth
+from app.services.user_service import find_or_create_user, find_or_create_user_apple, get_user_by_id
 
 auth_bp = Blueprint("auth", __name__)
 

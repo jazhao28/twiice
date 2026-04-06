@@ -33,7 +33,18 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
             <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImageUrl }} style={styles.image} resizeMode="cover" />
+              <Image
+                source={{ uri: selectedImageUrl }}
+                style={StyleSheet.absoluteFillObject}
+                resizeMode="cover"
+                blurRadius={30}
+              />
+              <View style={[StyleSheet.absoluteFillObject, styles.imagePreviewDim]} />
+              <Image
+                source={{ uri: selectedImageUrl }}
+                style={styles.imagePreviewForeground}
+                resizeMode="contain"
+              />
             </View>
             
             <Text style={styles.resultTitle}>
@@ -112,13 +123,26 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   imagePreview: {
-    width: 220,
-    height: 220,
-    borderRadius: 24,
+    width: 260,
+    height: 330,
+    borderRadius: 36,
     overflow: 'hidden',
     marginBottom: 28,
-    borderWidth: 2,
-    borderColor: colors.cardBorder,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
+    backgroundColor: '#FAFAFA',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  imagePreviewDim: {
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  imagePreviewForeground: {
+    width: '100%',
+    height: '100%',
   },
   image: {
     width: '100%',

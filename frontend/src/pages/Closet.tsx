@@ -2,7 +2,7 @@ import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import {
   View, Text, FlatList, TouchableOpacity, Image, Alert,
   ActivityIndicator, StyleSheet, RefreshControl, Modal,
-  TextInput, ScrollView, Dimensions,
+  TextInput, ScrollView, Dimensions, Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,12 +16,13 @@ import CategoryPickerModal from '../components/CategoryPickerModal';
 import ErrorToast from '../components/ErrorToast';
 import { colors, fonts, layout } from '../theme';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const GRID_PADDING = 17;
 const GRID_GAP = 4;
 const NUM_COLS = 3;
 const CELL_SIZE = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (NUM_COLS - 1)) / NUM_COLS;
 const PAGE_SIZE = 30;
+const CAMERA_VERTICAL_GAP = 20;
 
 const FILTER_CATS = ['All', 'Tops', 'Pants', 'Dresses', 'Outerwear', 'Shoes', 'Accessories', 'Activewear', 'Other'];
 
@@ -70,13 +71,27 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   const [addDescription, setAddDescription] = useState('');
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
+  const tagOpacityMap = useRef<Record<string, Animated.Value>>({});
   const EDIT_TAGS = ['Tops', 'Pants', 'Shorts', 'Dresses', 'Skirts', 'Jackets', 'Sweaters', 'Shoes', 'Accessories', 'Other'];
 
+  const getTagOpacity = useCallback((tag: string) => {
+    if (!tagOpacityMap.current[tag]) {
+      tagOpacityMap.current[tag] = new Animated.Value(1);
+    }
+    return tagOpacityMap.current[tag];
+  }, []);
+
   const toggleTag = useCallback((tag: string) => {
+    const opacity = getTagOpacity(tag);
+    Animated.sequence([
+      Animated.timing(opacity, { toValue: 0.55, duration: 90, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }),
+    ]).start();
+
     setAddCategory(prev =>
       prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
     );
-  }, []);
+  }, [getTagOpacity]);
 
   const loadCloset = useCallback(async () => {
     setLoadError(null);
@@ -318,45 +333,61 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* ── Add Item Flow (Inline) ── */}
       {addFlow === 'camera' && (
-        <View style={styles.addPage}>
-          <View style={styles.addHeaderRow}>
-            <Text style={styles.scanTitle}>New Item</Text>
-            <TouchableOpacity onPress={cancelAdd} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={styles.addCameraPage}>
+          <View style={styles.addTopHeader}>
+            <Text style={[styles.scanTitle, styles.addHeaderTitleLeft]}>New Item</Text>
+            <TouchableOpacity
+              onPress={cancelAdd}
+              style={styles.addHeaderCloseBtn}
+              activeOpacity={1}
+            >
               <Ionicons name="close-outline" size={40} color={colors.primary} />
             </TouchableOpacity>
           </View>
-          
-          <View style={styles.viewfinderContainer}>
+
+          <View style={styles.addViewfinderWrapper}>
+            <View style={styles.viewfinderContainer}>
             <CameraView ref={cameraRef} style={{ flex: 1 }} facing="back" />
             <View style={[styles.scannerCorner, styles.topLeft]} />
             <View style={[styles.scannerCorner, styles.topRight]} />
             <View style={[styles.scannerCorner, styles.bottomLeft]} />
             <View style={[styles.scannerCorner, styles.bottomRight]} />
           </View>
+          </View>
 
-          <View style={styles.cameraControls}>
-            <TouchableOpacity style={styles.libraryBtn} onPress={pickFromLibrary} activeOpacity={1}>
-              <Image source={require('../../assets/icons/add_image_icon.png')} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+          <View style={styles.addCameraControlsRow}>
+            <TouchableOpacity style={styles.addLibraryBtnCircle} onPress={pickFromLibrary} activeOpacity={1}>
+              <Image
+                source={require('../../assets/icons/add_image_icon.png')}
+                style={{ width: 68, height: 68 }}
+                resizeMode="contain"
+              />
             </TouchableOpacity>
-            <TouchableOpacity onPress={takePhoto} activeOpacity={1}>
+            <TouchableOpacity onPress={takePhoto} activeOpacity={1} style={styles.addShutterBtnCircle}>
               <Image source={require('../../assets/icons/shutter.png')} style={{ width: 93, height: 93 }} resizeMode="contain" />
             </TouchableOpacity>
-            <View style={styles.controlSpacer} />
+            <View style={styles.addControlSpacer} />
           </View>
+
+          <View style={styles.addNavBarReservation} />
         </View>
       )}
 
       {addFlow === 'preview' && addImage && (
-        <View style={styles.addPage}>
-          <Text style={[styles.scanTitle, { marginBottom: 36 }]}>Preview</Text>
-
-          <View style={styles.viewfinderContainer}>
-            <Image source={{ uri: addImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
-            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
-            <Image source={{ uri: addImage }} style={{ flex: 1 }} resizeMode="contain" />
+        <View style={styles.addCameraPage}>
+          <View style={styles.addTopHeader}>
+            <Text style={styles.scanTitle}>Preview</Text>
           </View>
 
-          <View style={styles.previewControls}>
+          <View style={styles.addViewfinderWrapper}>
+            <View style={styles.viewfinderContainer}>
+              <Image source={{ uri: addImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
+              <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
+              <Image source={{ uri: addImage }} style={{ flex: 1 }} resizeMode="contain" />
+            </View>
+          </View>
+
+          <View style={styles.addPreviewControlsRow}>
             <TouchableOpacity style={styles.cancelCircle} onPress={cancelAdd} activeOpacity={1}>
               <Ionicons name="close" size={48} color={colors.primary} />
             </TouchableOpacity>
@@ -364,6 +395,8 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
               <Ionicons name="checkmark" size={48} color={colors.textOnPrimary} />
             </TouchableOpacity>
           </View>
+
+          <View style={styles.addNavBarReservation} />
         </View>
       )}
 
@@ -403,13 +436,15 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
               <Text style={styles.editTagsTitle}>Add tags</Text>
               <View style={styles.editTagsWrap}>
                 {EDIT_TAGS.map(tag => (
-                  <TouchableOpacity
-                    key={tag}
-                    onPress={() => toggleTag(tag)}
-                    style={[styles.editTag, addCategory.includes(tag) && styles.editTagActive]}
-                  >
-                    <Text style={[styles.editTagText, addCategory.includes(tag) && styles.editTagTextActive]}>{tag}</Text>
-                  </TouchableOpacity>
+                  <Animated.View key={tag} style={{ opacity: getTagOpacity(tag) }}>
+                    <TouchableOpacity
+                      onPress={() => toggleTag(tag)}
+                      style={[styles.editTag, addCategory.includes(tag) && styles.editTagActive]}
+                      activeOpacity={1}
+                    >
+                      <Text style={[styles.editTagText, addCategory.includes(tag) && styles.editTagTextActive]}>{tag}</Text>
+                    </TouchableOpacity>
+                  </Animated.View>
                 ))}
               </View>
             </View>
@@ -700,9 +735,15 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    borderBottomWidth: 4, // Added depth
+    borderBottomColor: 'rgba(0,0,0,0.05)',
   },
-  confirmBtnNo:  {},
-  confirmBtnYes: {},
+  confirmBtnNo:  {
+    borderBottomColor: '#f0f0f0',
+  },
+  confirmBtnYes: {
+    borderBottomColor: 'rgba(0,85,255,0.1)',
+  },
   confirmBtnDivider: {
     width: 1,
     backgroundColor: colors.primary,
@@ -798,22 +839,22 @@ const styles = StyleSheet.create({
   },
   filterChip: {
     height: 32,
-    paddingHorizontal: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#E5E5E5',
+    paddingHorizontal: 20,
     borderRadius: 16,
+    backgroundColor: '#E5E5E5',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterChipActive: {
     backgroundColor: colors.primary,
   },
   filterChipText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
+    fontSize: 14,
+    fontFamily: fonts.medium,
     color: colors.primary,
   },
   filterChipTextActive: {
-    color: '#FFFFFF',
+    color: '#FFF',
   },
 
   // ── Grid ──
@@ -849,9 +890,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 12,
     backgroundColor: colors.primary,
-    borderRadius: 12,
+    borderRadius: 10,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.primaryDark,
   },
-  retryText: { fontSize: 14, fontFamily: fonts.bold, color: colors.textOnPrimary },
+  retryText: {
+    color: '#FFF',
+    fontFamily: fonts.bold,
+  },
 
   // ── Comparing overlay ──
   comparingOverlay: {
@@ -881,6 +927,35 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 110,
   },
+  addCameraPage: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  addTopHeader: {
+    height: 60,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: SCREEN_WIDTH,
+    position: 'relative',
+    marginBottom: CAMERA_VERTICAL_GAP,
+  },
+  addHeaderCloseBtn: {
+    position: 'absolute',
+    right: 20,
+    top: 10,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addViewfinderWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: CAMERA_VERTICAL_GAP,
+  },
   addHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -895,9 +970,13 @@ const styles = StyleSheet.create({
     color: colors.primary,
     lineHeight: 24, // Matches 24px baseline better on RN than generic 21 for 24px font
   },
+  addHeaderTitleLeft: {
+    marginLeft: 20,
+    textAlign: 'left',
+  },
   viewfinderContainer: {
-    width: SCREEN_WIDTH - 40,
-    height: 530,
+    width: 354,
+    height: Math.min(SCREEN_HEIGHT * 0.58, 530),
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.08)',
     borderRadius: 36,
@@ -998,6 +1077,44 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 8,
   },
+  addCameraControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: SCREEN_WIDTH,
+    paddingHorizontal: 32,
+    marginBottom: CAMERA_VERTICAL_GAP,
+  },
+  addPreviewControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: SCREEN_WIDTH,
+    paddingHorizontal: 32,
+    marginBottom: CAMERA_VERTICAL_GAP,
+  },
+  addLibraryBtnCircle: {
+    width: 93,
+    height: 93,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addShutterBtnCircle: {
+    width: 93,
+    height: 93,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addControlSpacer: {
+    width: 93,
+    height: 93,
+  },
+  addNavBarReservation: {
+    width: 354,
+    height: 70,
+    alignSelf: 'center',
+    borderRadius: 88,
+  },
 
   // ── Edit Item ──
   editImageBox: {
@@ -1085,6 +1202,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'center',
     marginTop: 20,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.primaryDark,
   },
   editSubmitText: {
     fontSize: 16,

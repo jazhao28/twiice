@@ -14,6 +14,7 @@ export const colors = {
   accent1: '#5A85E7',
   accent2: '#A8C2FF',
   lightGrey: '#E4E4E4',
+  lightGreyDark: '#CCCCCC',
   darkGrey: '#A0A0A0',
   white: '#FFFFFF',
   background: '#FFFFFF',

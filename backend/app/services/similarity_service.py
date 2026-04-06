@@ -3,18 +3,18 @@ from typing import Optional, Tuple, List
 
 import numpy as np
 
-from backend.embeddings.extractor import (
+from embeddings.extractor import (
     get_image_embedding,
     get_text_embedding,
     combine_embeddings,
 )
 
-from backend.ann.ann_index import PerUserIndexManager
+from ann.ann_index import PerUserIndexManager
 
 logger = logging.getLogger(__name__)
 
 # Initialize ANN manager (local FAISS storage path)
-ann_manager = PerUserIndexManager(base_path="backend/data/ann_indices")
+ann_manager = PerUserIndexManager(base_path="data/ann_indices")
 
 
 def remove_from_ann_index(image_id: int, user_id: int):

@@ -1,5 +1,6 @@
 from __future__ import annotations
 from io import BytesIO
+import os
 import numpy as np
 from PIL import Image
 
@@ -26,10 +27,15 @@ def _init() -> None:
     if _model is not None:
         return
 
-    import os as _os
-    # Prevent OpenMP / libomp conflicts on macOS (segfault under Werkzeug reloader)
-    _os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
-    _os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+    # Prevent OpenMP/libomp conflicts and excessive thread fanout.
+    os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+    os.environ.setdefault("KMP_INIT_AT_FORK", "FALSE")
+    os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("MKL_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+    os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 
     import torch
     import open_clip
@@ -42,6 +48,10 @@ def _init() -> None:
         _device = torch.device("cpu")
 
     torch.set_num_threads(1)
+    try:
+        torch.set_num_interop_threads(1)
+    except Exception:
+        pass
 
     model, _, preprocess = open_clip.create_model_and_transforms(
         MODEL_NAME, pretrained=PRETRAINED

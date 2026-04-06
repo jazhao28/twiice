@@ -37,16 +37,19 @@ const styles = StyleSheet.create({
   button: {
     paddingVertical: 16,
     paddingHorizontal: layout.marginHorizontal,
-    borderRadius: borderRadius.lg,
+    borderRadius: 10, // Updated to 10px
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 52,
+    borderBottomWidth: 4, // Added tactile depth
   },
   primary: {
     backgroundColor: colors.primary,
+    borderBottomColor: colors.primaryDark,
   },
   secondary: {
     backgroundColor: colors.lightGrey,
+    borderBottomColor: colors.lightGreyDark,
   },
   disabled: {
     opacity: 0.5,

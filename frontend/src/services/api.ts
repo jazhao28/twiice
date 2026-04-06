@@ -22,6 +22,7 @@ export interface CompareResponse {
 }
 
 export interface ClosetItem {
+  image_id?: string;
   s3_key: string;
   filename: string;
   uploaded_at: string;
@@ -118,11 +119,11 @@ export interface UpdateClosetItemPayload {
 }
 
 export const updateClosetItem = async (
-  s3Key: string,
+  imageId: string,
   payload: UpdateClosetItemPayload,
   accessToken: string,
 ): Promise<void> => {
-  const response = await fetch(`${API_BASE_URL}/closet/${encodeURIComponent(s3Key)}`, {
+  const response = await fetch(`${API_BASE_URL}/item/${encodeURIComponent(imageId)}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -140,11 +141,13 @@ export const updateClosetItem = async (
 };
 
 export const deleteClosetItem = async (s3Key: string, accessToken: string): Promise<void> => {
-  const response = await fetch(`${API_BASE_URL}/closet/${encodeURIComponent(s3Key)}`, {
+  const response = await fetch(`${API_BASE_URL}/delete`, {
     method: 'DELETE',
     headers: {
+      'Content-Type': 'application/json',
       'Authorization': `Bearer ${accessToken}`,
     },
+    body: JSON.stringify({ s3_key: s3Key }),
   });
 
   if (!response.ok) {

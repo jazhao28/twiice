@@ -320,6 +320,8 @@ const slideStyles = StyleSheet.create({
     gap: 10,
     paddingVertical: 20,
     paddingHorizontal: 10,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.primaryDark,
   },
   getStartedText: {
     fontFamily: fonts.medium,

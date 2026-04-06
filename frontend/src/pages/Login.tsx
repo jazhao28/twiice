@@ -150,6 +150,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
+    borderBottomWidth: 4,
+    borderBottomColor: '#CCCCCC',
   },
   createAccountText: {
     fontFamily: fonts.medium,

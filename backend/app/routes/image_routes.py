@@ -13,8 +13,8 @@ import logging
 import uuid
 import os
 
-from ..utils.helpers import allowed_file
-from ..utils.auth import require_auth
+from app.utils.helpers import allowed_file
+from app.utils.auth import require_auth
 
 logger = logging.getLogger(__name__)
 
@@ -51,8 +51,8 @@ def upload(current_user):
     description = request.form.get('description') or None
 
     try:
-        from backend.storage.aws_s3 import upload_image, download_image
-        from backend.pipeline.process_image import add_to_index
+        from storage.aws_s3 import upload_image, download_image
+        from pipeline.process_image import add_to_index
         
         image_id = uuid.uuid4().hex
         s3_key = upload_image(file, user_id, image_id, save_to_closet=save_to_closet, category=category, name=name, description=description)
@@ -128,7 +128,7 @@ def compare(current_user):
         return jsonify({"error": "Empty image"}), 400
 
     try:
-        from backend.pipeline.process_image import process_image
+        from pipeline.process_image import process_image
         out = process_image(user_id=user_id, image_bytes=img_bytes, k=k)
         return jsonify({"results": out.get("results", [])}), 200
 
@@ -149,7 +149,7 @@ def list_files(current_user):
     user_id = current_user["user_id"]
 
     try:
-        from backend.storage.aws_s3 import list_user_images
+        from storage.aws_s3 import list_user_images
         images = list_user_images(user_id)
         return jsonify({
             "user_id": user_id,
@@ -182,9 +182,9 @@ def delete(current_user):
         return jsonify({"error": "Missing image_id or s3_key"}), 400
 
     try:
-        from backend.pipeline.process_image import remove_from_index
-        from backend.storage.aws_s3 import delete_image
-        from backend.database.supabase_client import supabase
+        from pipeline.process_image import remove_from_index
+        from storage.aws_s3 import delete_image
+        from database.supabase_client import supabase
 
         if image_id:
             res = supabase.table("closet_items") \
@@ -237,7 +237,7 @@ def update_item(current_user, image_id):
         return jsonify({"error": "No update data provided"}), 400
 
     try:
-        from backend.database.supabase_client import supabase
+        from database.supabase_client import supabase
         
         response = supabase.table("closet_items") \
             .update(data) \
@@ -273,7 +273,7 @@ def list_closet_paginated(current_user):
         if page < 1 or page_size < 1:
             return jsonify({"error": "page and page_size must be >= 1"}), 400
             
-        from backend.storage.aws_s3 import list_user_images
+        from storage.aws_s3 import list_user_images
         items = list_user_images(user_id, page=page, page_size=page_size)
 
         return jsonify({

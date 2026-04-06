@@ -6,7 +6,7 @@ from .routes.health_check import health_bp
 from .routes.auth_routes import auth_bp
 
 # Import embedding loader
-from backend.embeddings.extractor import load_model
+from embeddings.extractor import load_model
 
 def create_app() -> Flask:
 

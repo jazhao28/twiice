@@ -173,6 +173,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
+    borderBottomWidth: 4,
+    borderBottomColor: '#CCCCCC',
   },
   settingBtnText: {
     fontSize: 16,
@@ -192,6 +194,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    borderBottomWidth: 4,
+    borderBottomColor: colors.primaryDark,
   },
   logoutBtnText: {
     fontSize: 16,

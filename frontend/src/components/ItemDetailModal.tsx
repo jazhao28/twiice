@@ -18,6 +18,8 @@ import { ClosetItem, deleteClosetItem, updateClosetItem } from '../services/api'
 import { colors, fonts } from '../theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const SECTION_GAP = 20;
+const BUTTON_GAP = 12;
 
 const CATEGORY_LABELS = [
   'Tops', 'Pants', 'Shorts', 'Dresses', 'Skirts',
@@ -109,8 +111,11 @@ export default function ItemDetailModal({
     setIsEditing(false);
     setSaving(true);
     try {
+      if (!localItem.image_id) {
+        throw new Error('Missing image_id for update');
+      }
       await updateClosetItem(
-        localItem.s3_key,
+        localItem.image_id,
         { name: trimmedName || null, category: categoryStr, description: trimmedDesc || null },
         accessToken,
       );
@@ -293,25 +298,27 @@ export default function ItemDetailModal({
               </View>
 
               {/* Save Changes */}
-              <TouchableOpacity style={styles.actionBtn} onPress={saveEdit} activeOpacity={1}>
-                {saving
-                  ? <ActivityIndicator color="#fff" />
-                  : <Text style={styles.actionBtnText}>Save Changes</Text>
-                }
-              </TouchableOpacity>
+              <View style={styles.editActions}>
+                <TouchableOpacity style={styles.actionBtn} onPress={saveEdit} activeOpacity={1}>
+                  {saving
+                    ? <ActivityIndicator color="#fff" />
+                    : <Text style={styles.actionBtnText}>Save Changes</Text>
+                  }
+                </TouchableOpacity>
 
-              {/* Delete Item — only in edit mode */}
-              <TouchableOpacity
-                style={[styles.actionBtn, styles.deleteBtn]}
-                onPress={handleDelete}
-                activeOpacity={1}
-                disabled={deleting}
-              >
-                {deleting
-                  ? <ActivityIndicator color={colors.primary} />
-                  : <Text style={[styles.actionBtnText, styles.deleteBtnText]}>Delete Item</Text>
-                }
-              </TouchableOpacity>
+                {/* Delete Item — only in edit mode */}
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.deleteBtn]}
+                  onPress={handleDelete}
+                  activeOpacity={1}
+                  disabled={deleting}
+                >
+                  {deleting
+                    ? <ActivityIndicator color={colors.primary} />
+                    : <Text style={[styles.actionBtnText, styles.deleteBtnText]}>Delete Item</Text>
+                  }
+                </TouchableOpacity>
+              </View>
 
             </View>
           )}
@@ -336,7 +343,7 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH - 40,
     height: 40,
     marginTop: 24,
-    marginBottom: 20,
+    marginBottom: SECTION_GAP,
   },
   headerTitle: {
     fontSize: 24,
@@ -363,7 +370,7 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     overflow: 'hidden',
     backgroundColor: '#FAFAFA',
-    marginBottom: 20,
+    marginBottom: SECTION_GAP,
   },
 
   // ── View mode ──
@@ -374,7 +381,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: SECTION_GAP,
   },
   itemName: {
     fontSize: 24,
@@ -387,7 +394,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: SECTION_GAP,
   },
   tagChip: {
     height: 32,
@@ -407,7 +414,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fonts.regular,
     color: colors.primary,
-    marginBottom: 16,
+    marginBottom: SECTION_GAP,
     lineHeight: 16,
     letterSpacing: 0,
   },
@@ -426,7 +433,7 @@ const styles = StyleSheet.create({
   },
   outlinedField: {
     width: '100%',
-    marginBottom: 24,
+    marginBottom: SECTION_GAP,
     position: 'relative',
   },
   outlinedLabel: {
@@ -453,13 +460,13 @@ const styles = StyleSheet.create({
   },
   editTagsSection: {
     width: '100%',
-    marginBottom: 24,
+    marginBottom: SECTION_GAP,
   },
   editTagsTitle: {
     fontSize: 16,
     fontFamily: fonts.medium,
     color: colors.primary,
-    marginBottom: 12,
+    marginBottom: 10,
     lineHeight: 21,
   },
   editTagsWrap: {
@@ -493,7 +500,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginTop: 20,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.primaryDark,
+  },
+  editActions: {
+    width: '100%',
+    marginTop: SECTION_GAP,
+    gap: BUTTON_GAP,
   },
   actionBtnText: {
     fontSize: 16,
@@ -501,10 +514,11 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   deleteBtn: {
-    backgroundColor: '#fff',
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    marginTop: 12,
+    backgroundColor: colors.lightGrey,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderBottomWidth: 4,
+    borderBottomColor: '#D0D0D0',
   },
   deleteBtnText: {
     color: colors.primary,
