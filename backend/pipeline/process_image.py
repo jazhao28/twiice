@@ -9,6 +9,10 @@ from app.services.similarity_service import (
     add_item_embedding,
     remove_from_ann_index,
 )
+from backend.app.services.embedding_store import (
+    save_image_embedding,
+    delete_image_embedding,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +53,7 @@ def add_to_index(user_id: str, s3_key: str, image_bytes: bytes) -> int:
         embedding_id=next_id,
         image_bytes=image_bytes,
     )
+    save_image_embedding(user_id=user_id, s3_key=s3_key, embedding_id=next_id)
 
     mapping[str(next_id)] = s3_key
     _save_mapping(user_id, mapping)
@@ -81,6 +86,7 @@ def remove_from_index(user_id: str, s3_key: str) -> bool:
         image_id=int(internal_id),
         user_id=user_id,
     )
+    delete_image_embedding(user_id=user_id, s3_key=s3_key)
 
     del mapping[internal_id]
     _save_mapping(user_id, mapping)
