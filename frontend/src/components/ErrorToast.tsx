@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Text, StyleSheet, Dimensions } from 'react-native';
-import { fonts } from '../theme';
+import { fonts, NAV_BAR_RESERVATION, SCREEN_BLOCK_GAP } from '../theme';
+
+const TOAST_BOTTOM = NAV_BAR_RESERVATION + SCREEN_BLOCK_GAP;
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -35,7 +37,7 @@ export default function ErrorToast({ message, onDismiss, duration = 3500 }: Erro
   if (!message) return null;
 
   return (
-    <Animated.View style={[styles.toast, { opacity }]}>
+    <Animated.View style={[styles.toast, { bottom: TOAST_BOTTOM, opacity }]}>
       <Text style={styles.text}>{message}</Text>
     </Animated.View>
   );
@@ -44,7 +46,6 @@ export default function ErrorToast({ message, onDismiss, duration = 3500 }: Erro
 const styles = StyleSheet.create({
   toast: {
     position: 'absolute',
-    bottom: 110, // sits above the navbar
     alignSelf: 'center',
     width: SCREEN_WIDTH - 40, // 354 equivalent
     height: 80,

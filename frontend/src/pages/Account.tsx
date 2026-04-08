@@ -9,8 +9,8 @@ import {
   Switch,
   ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fonts } from '../theme';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts, layout, spacing, NAV_BAR_RESERVATION } from '../theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -26,11 +26,17 @@ interface AccountProps {
 
 export default function Account({ user, onLogout }: AccountProps) {
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const insets = useSafeAreaInsets();
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* ── Header ── */}
-      <View style={styles.header}>
+      <View
+        style={[
+          styles.header,
+          { marginTop: Math.max(0, layout.marginTop - insets.top) },
+        ]}
+      >
         <Text style={styles.title}>Account</Text>
         <View style={styles.darkModeRow}>
           <TouchableOpacity 
@@ -95,9 +101,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    width: SCREEN_WIDTH - 40,
-    marginTop: 24,
-    marginBottom: 40,
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
+    marginBottom: layout.sectionGap * 2,
   },
   title: {
     fontSize: 24,
@@ -108,7 +113,7 @@ const styles = StyleSheet.create({
   darkModeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   darkModeTextContainer: {
     width: 69,
@@ -124,11 +129,11 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     alignItems: 'center',
-    paddingBottom: 120,
+    paddingBottom: NAV_BAR_RESERVATION + layout.sectionGap * 2,
   },
   profileBox: {
     alignItems: 'center',
-    marginBottom: 40,
+    marginBottom: layout.sectionGap * 2,
   },
   avatar: {
     width: 100,
@@ -156,7 +161,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontFamily: fonts.bold,
     color: colors.primary,
-    marginBottom: 4,
+    marginBottom: layout.gridGap,
   },
   emailText: {
     fontSize: 14,
@@ -166,13 +171,13 @@ const styles = StyleSheet.create({
   // ── Button Spec ──
   // width: 354, height: 56, padding: (20, 10), radius: 10
   settingBtn: {
-    width: SCREEN_WIDTH - 40,
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
     height: 56,
     borderRadius: 10,
     backgroundColor: '#E5E5E5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: layout.sectionGap,
     borderBottomWidth: 4,
     borderBottomColor: '#CCCCCC',
   },
@@ -183,12 +188,12 @@ const styles = StyleSheet.create({
   },
   footer: {
     position: 'absolute',
-    bottom: 120, // Sit well above navbar
+    bottom: NAV_BAR_RESERVATION + layout.sectionGap,
     width: '100%',
     alignItems: 'center',
   },
   logoutBtn: {
-    width: SCREEN_WIDTH - 40,
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
     height: 56,
     borderRadius: 10,
     backgroundColor: colors.primary,

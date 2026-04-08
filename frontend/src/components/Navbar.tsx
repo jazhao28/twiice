@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet, Image, Dimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
 
 type Screen = 'upload' | 'closet' | 'account';
@@ -10,13 +10,22 @@ interface NavbarProps {
   onChangeScreen: (screen: Screen) => void;
 }
 
+/** Sit the pill closer to the home edge while keeping a minimum touch margin */
+function navBarBottomPadding(insetBottom: number): number {
+  if (insetBottom <= 0) return 6;
+  if (insetBottom < 16) return Math.max(insetBottom, 6);
+  // Notched phones: use part of the safe area so the bar reads visually lower
+  return Math.max(Math.round(insetBottom * 0.45), 10);
+}
+
 export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
+  const insets = useSafeAreaInsets();
   const scanActive    = activeScreen === 'upload';
   const closetActive  = activeScreen === 'closet';
   const profileActive = activeScreen === 'account';
 
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, { paddingBottom: navBarBottomPadding(insets.bottom) }]}>
       <View style={styles.bar}>
         <TouchableOpacity
           style={[styles.tab, scanActive && styles.tabActive]}
@@ -57,8 +66,6 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
           <Text style={[styles.label, profileActive && styles.labelActive]}>Profile</Text>
         </TouchableOpacity>
       </View>
-
-      <View style={{ height: 20 }} />
     </View>
   );
 }
@@ -68,7 +75,6 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 const styles = StyleSheet.create({
   wrapper: {
     alignItems: 'center',
-    paddingBottom: 8,
   },
   bar: {
     flexDirection: 'row',

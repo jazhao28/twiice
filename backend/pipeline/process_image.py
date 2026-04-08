@@ -9,7 +9,7 @@ from app.services.similarity_service import (
     add_item_embedding,
     remove_from_ann_index,
 )
-from backend.app.services.embedding_store import (
+from app.services.embedding_store import (
     save_image_embedding,
     delete_image_embedding,
 )

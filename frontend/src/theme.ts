@@ -37,6 +37,23 @@ export const layout = {
   gridGap: 4,
 };
 
+/** Floating tab pill height — keep in sync with `Navbar` `bar` style */
+export const NAV_BAR_PILL_HEIGHT = 64;
+/**
+ * Bottom inset scroll areas should reserve so content clears the tab bar.
+ * Pill + typical home-indicator band + small gap (navbar uses safe-area for the real inset).
+ */
+export const NAV_BAR_RESERVATION = NAV_BAR_PILL_HEIGHT + 42;
+
+/** Alias for `layout.sectionGap` — gaps between major vertical blocks */
+export const SCREEN_BLOCK_GAP = layout.sectionGap;
+
+/**
+ * Trailing spacer after controls when the last section already has marginBottom: sectionGap.
+ * sectionGap + NAV_BAR_COLUMN_TAIL === NAV_BAR_RESERVATION
+ */
+export const NAV_BAR_COLUMN_TAIL = NAV_BAR_RESERVATION - layout.sectionGap;
+
 export const spacing = {
   xs: 4,
   sm: 8,

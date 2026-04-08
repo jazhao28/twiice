@@ -10,15 +10,24 @@ import {
   Dimensions,
   ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { getCloset, compareImages } from '../services/api';
-import { colors, fonts } from '../theme';
+import { colors, fonts, layout, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const MATCH_CAROUSEL_WIDTH = 268;
+/** Match card total height (design spec — do not grow) */
+const MATCH_CARD_HEIGHT = 357.5;
+const MATCH_CARD_PADDING_TOP = layout.sectionGap;
+const MATCH_CARD_PADDING_BOTTOM = layout.marginBottom + 4;
+/** Space reserved under carousel for pagination dots */
+const MATCH_DOTS_AREA = 28;
+const MATCH_SLIDE_HEIGHT_SINGLE =
+  MATCH_CARD_HEIGHT - MATCH_CARD_PADDING_TOP - MATCH_CARD_PADDING_BOTTOM;
+const MATCH_SLIDE_HEIGHT_CAROUSEL = MATCH_SLIDE_HEIGHT_SINGLE - MATCH_DOTS_AREA;
 
 interface HomeProps {
   onGoToCloset: () => void;
@@ -37,6 +46,7 @@ interface SimilarItem {
 type FlowState = 'idle' | 'preview' | 'comparing' | 'results' | 'error';
 
 export default function Home({ onGoToCloset, accessToken }: HomeProps) {
+  const insets = useSafeAreaInsets();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [flowState, setFlowState] = useState<FlowState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -176,8 +186,8 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     // Camera ready — designed layout
     return (
       <SafeAreaView style={styles.cameraPage} edges={['top']}>
-        {/* Item 1: Title */}
-        <View style={styles.topHeader}>
+        {/* Item 1: Title — style guide top margin 62 from screen, minus safe area */}
+        <View style={[styles.topHeader, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
           <Text style={styles.scanTitle}>Scan an image</Text>
         </View>
 
@@ -226,8 +236,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   if (flowState === 'preview' && selectedImage) {
     return (
       <SafeAreaView style={styles.cameraPage} edges={['top']}>
-        {/* Item 1: Title */}
-        <View style={styles.topHeader}>
+        <View style={[styles.topHeader, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
           <Text style={styles.scanTitle}>Preview</Text>
         </View>
 
@@ -320,76 +329,85 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             />
           </View>
 
-          {/* The Overlapping Match Card (Exact Specs) */}
+          {/* The Overlapping Match Card — layout matches design: image ~upper 60%, text in lower third */}
           <View style={styles.matchedItemBox}>
             {hasMatch ? (
               <>
                 {topThreeMatches.length > 1 ? (
-                  <ScrollView
-                    horizontal
-                    pagingEnabled
-                    showsHorizontalScrollIndicator={false}
-                    style={styles.matchedItemCarousel}
-                    contentContainerStyle={styles.matchedItemCarouselContent}
-                    onMomentumScrollEnd={(e) => {
-                      const next = Math.round(e.nativeEvent.contentOffset.x / MATCH_CAROUSEL_WIDTH);
-                      setMatchIndex(Math.max(0, Math.min(next, topThreeMatches.length - 1)));
-                    }}
-                  >
-                    {topThreeMatches.map((match) => {
-                      const pct = Math.round(match.score * 100);
-                      return (
-                        <View key={match.s3_key} style={styles.matchedItemSlide}>
-                          <View style={styles.matchedItemThumbContainer}>
-                            <Image
-                              source={{ uri: match.thumbnail_url || match.url }}
-                              style={{ width: '100%', height: '100%' }}
-                              resizeMode="contain"
-                            />
-                          </View>
-                          <Text style={styles.matchedItemName}>
-                            {match.name || match.filename || 'Unnamed Item'}
-                          </Text>
-                          <Text style={styles.matchedItemScore}>{pct}% Similar</Text>
-                        </View>
-                      );
-                    })}
-                  </ScrollView>
+                  <>
+                    <View style={styles.matchedItemCarouselStage}>
+                      <ScrollView
+                        horizontal
+                        pagingEnabled
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.matchedItemCarousel}
+                        contentContainerStyle={styles.matchedItemCarouselContent}
+                        onMomentumScrollEnd={(e) => {
+                          const next = Math.round(e.nativeEvent.contentOffset.x / MATCH_CAROUSEL_WIDTH);
+                          setMatchIndex(Math.max(0, Math.min(next, topThreeMatches.length - 1)));
+                        }}
+                      >
+                        {topThreeMatches.map((match) => {
+                          const pct = Math.round(match.score * 100);
+                          return (
+                            <View
+                              key={match.s3_key}
+                              style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_CAROUSEL }]}
+                            >
+                              <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbCompact]}>
+                                <Image
+                                  source={{ uri: match.thumbnail_url || match.url }}
+                                  style={{ width: '100%', height: '100%' }}
+                                  resizeMode="contain"
+                                />
+                              </View>
+                              <View style={styles.matchedItemTextSpacer} />
+                              <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
+                                {match.name || match.filename || 'Unnamed Item'}
+                              </Text>
+                              <Text style={styles.matchedItemScore}>{pct}% match</Text>
+                            </View>
+                          );
+                        })}
+                      </ScrollView>
+                    </View>
+                    <View style={styles.matchDotsRow}>
+                      {topThreeMatches.map((_, i) => (
+                        <View
+                          key={`dot-${i}`}
+                          style={[styles.matchDot, i === matchIndex ? styles.matchDotActive : styles.matchDotInactive]}
+                        />
+                      ))}
+                    </View>
+                  </>
                 ) : (
-                  <View style={styles.matchedItemSlide}>
-                    <View style={styles.matchedItemThumbContainer}>
+                  <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
+                    <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]}>
                       <Image
                         source={{ uri: topThreeMatches[0].thumbnail_url || topThreeMatches[0].url }}
                         style={{ width: '100%', height: '100%' }}
                         resizeMode="contain"
                       />
                     </View>
-                    <Text style={styles.matchedItemName}>
+                    <View style={styles.matchedItemTextSpacer} />
+                    <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
                       {topThreeMatches[0].name || topThreeMatches[0].filename || 'Unnamed Item'}
                     </Text>
                     <Text style={styles.matchedItemScore}>
-                      {Math.round(topThreeMatches[0].score * 100)}% Similar
+                      {Math.round(topThreeMatches[0].score * 100)}% match
                     </Text>
                   </View>
                 )}
-
-                {topThreeMatches.length > 1 ? (
-                  <View style={styles.matchDotsRow}>
-                    {topThreeMatches.map((_, i) => (
-                      <View
-                        key={`dot-${i}`}
-                        style={[styles.matchDot, i === matchIndex ? styles.matchDotActive : styles.matchDotInactive]}
-                      />
-                    ))}
-                  </View>
-                ) : null}
               </>
             ) : (
-              <>
-                <View style={styles.matchedItemThumbContainer} />
-                <Text style={styles.matchedItemName}>No Match Found</Text>
-                <Text style={styles.matchedItemScore}>0% Similar</Text>
-              </>
+              <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
+                <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]} />
+                <View style={styles.matchedItemTextSpacer} />
+                <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
+                  No Match Found
+                </Text>
+                <Text style={styles.matchedItemScore}>0% match</Text>
+              </View>
             )}
           </View>
         </View>
@@ -403,9 +421,6 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   return null;
 }
 
-const IMAGE_CARD_HEIGHT = SCREEN_HEIGHT * 0.42;
-const CAMERA_VERTICAL_GAP = 20;
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -416,29 +431,37 @@ const styles = StyleSheet.create({
   cameraPage: {
     flex: 1,
     backgroundColor: colors.background,
-    justifyContent: 'flex-start',
-    alignItems: 'center',
+    flexDirection: 'column',
+    alignItems: 'stretch',
   },
   topHeader: {
-    paddingVertical: 8,
-    height: 60,
+    paddingVertical: layout.marginBottom,
+    minHeight: 48,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: CAMERA_VERTICAL_GAP,
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
   },
   scanTitle: {
     fontSize: 24,
     fontFamily: fonts.bold,
     color: colors.primary,
   },
+  /** Fills space between title and controls — gaps use layout.sectionGap (20) */
   viewfinderWrapper: {
+    flex: 1,
+    minHeight: 0,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: CAMERA_VERTICAL_GAP,
+    marginBottom: layout.sectionGap,
   },
   viewfinderContainer: {
+    flex: 1,
     width: 354,
-    height: Math.min(SCREEN_HEIGHT * 0.58, 530),
+    maxWidth: '100%',
+    minHeight: 260,
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.08)',
     borderRadius: 36,
@@ -495,16 +518,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     width: SCREEN_WIDTH,
-    paddingHorizontal: 32,
-    marginBottom: CAMERA_VERTICAL_GAP,
+    paddingHorizontal: layout.marginHorizontal,
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
   },
   previewControlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     width: SCREEN_WIDTH,
-    paddingHorizontal: 32,
-    marginBottom: CAMERA_VERTICAL_GAP,
+    paddingHorizontal: layout.marginHorizontal,
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
   },
   libraryBtnCircle: {
     width: 93,
@@ -523,10 +548,11 @@ const styles = StyleSheet.create({
     height: 93,
   },
   navBarReservation: {
-    height: 70, // Matches height 59.88 + safety padding
-    width: 354, // Matches user specification
+    height: NAV_BAR_COLUMN_TAIL,
+    width: 354,
     alignSelf: 'center',
-    borderRadius: 88, // Matches user specification
+    borderRadius: 88,
+    flexShrink: 0,
   },
 
   // ── Permission denied fallback ─────────────────────────────────────────────
@@ -534,9 +560,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 40,
-    paddingBottom: 120,
-    gap: 8,
+    paddingHorizontal: layout.marginHorizontal,
+    paddingBottom: NAV_BAR_RESERVATION + layout.sectionGap,
+    gap: layout.marginBottom,
   },
   permissionTitle: {
     fontSize: 22,
@@ -550,7 +576,7 @@ const styles = StyleSheet.create({
     color: colors.darkGrey,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 12,
+    marginBottom: layout.marginBottom,
   },
   permissionBtn: {
     width: '100%',
@@ -617,8 +643,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingBottom: 110,
-    gap: 20,
+    paddingBottom: NAV_BAR_RESERVATION,
+    gap: layout.sectionGap,
   },
   analyzingImageWrap: {
     width: 276,
@@ -667,8 +693,8 @@ const styles = StyleSheet.create({
   resultsHeaderContainer: {
     width: 354,
     height: 40,
-    marginTop: 12,
-    marginBottom: 8,
+    marginTop: layout.sectionGap,
+    marginBottom: layout.sectionGap,
     justifyContent: 'center',
   },
   resultsOverlayHeader: {
@@ -725,7 +751,7 @@ const styles = StyleSheet.create({
   },
   matchedItemBox: {
     width: 316,
-    height: 357.5,
+    height: MATCH_CARD_HEIGHT,
     backgroundColor: '#FFF',
     borderWidth: 2,
     borderColor: colors.primary,
@@ -733,59 +759,78 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: -210, // Adjusted to match the screenshot overlap
     justifyContent: 'flex-start',
-    paddingTop: 28,
-    paddingHorizontal: 24,
+    paddingTop: MATCH_CARD_PADDING_TOP,
+    paddingHorizontal: layout.marginHorizontal,
+    paddingBottom: MATCH_CARD_PADDING_BOTTOM,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 8,
   },
+  matchedItemCarouselStage: {
+    height: MATCH_SLIDE_HEIGHT_CAROUSEL,
+    width: MATCH_CAROUSEL_WIDTH,
+    alignItems: 'center',
+  },
+  matchedItemStack: {
+    width: MATCH_CAROUSEL_WIDTH,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  /** Pushes title + % into the lower third (reference card) */
+  matchedItemTextSpacer: {
+    flex: 1,
+    minHeight: 16,
+    width: '100%',
+  },
   matchedItemThumbContainer: {
-    width: 160, // Target width
-    height: 214, // Target height
+    width: 160,
     backgroundColor: '#F0F0F0',
-    borderRadius: 10.75, // Target radius
+    borderRadius: 10.75,
     overflow: 'hidden',
-    marginBottom: 20,
+  },
+  matchedItemThumbTall: {
+    height: Math.round(MATCH_SLIDE_HEIGHT_SINGLE * 0.6),
+  },
+  matchedItemThumbCompact: {
+    height: Math.round(MATCH_SLIDE_HEIGHT_CAROUSEL * 0.58),
   },
   matchedItemCarousel: {
     width: MATCH_CAROUSEL_WIDTH,
-    flexGrow: 0,
+    height: MATCH_SLIDE_HEIGHT_CAROUSEL,
   },
   matchedItemCarouselContent: {
     alignItems: 'flex-start',
   },
-  matchedItemSlide: {
-    width: MATCH_CAROUSEL_WIDTH,
-    alignItems: 'center',
-  },
   matchedItemName: {
-    fontSize: 24,
+    fontSize: 22,
     fontFamily: 'Roboto',
     fontWeight: '700',
     color: colors.primary,
     textAlign: 'center',
-    lineHeight: 30,
-    marginBottom: 10,
-    paddingHorizontal: 12,
+    lineHeight: 26,
+    marginBottom: 6,
+    paddingHorizontal: 8,
+    maxWidth: MATCH_CAROUSEL_WIDTH - 8,
   },
   matchedItemScore: {
-    fontSize: 20,
+    fontSize: 18,
     fontFamily: 'Roboto',
     fontWeight: '500',
     color: colors.primary,
     opacity: 0.9,
-    lineHeight: 24,
+    lineHeight: 22,
     textAlign: 'center',
+    marginBottom: 10,
   },
   matchDotsRow: {
-    marginTop: 12,
-    marginBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
+    height: MATCH_DOTS_AREA,
+    alignSelf: 'center',
   },
   matchDot: {
     width: 10,

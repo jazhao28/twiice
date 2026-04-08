@@ -2,9 +2,9 @@ import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import {
   View, Text, FlatList, TouchableOpacity, Image, Alert,
   ActivityIndicator, StyleSheet, RefreshControl, Modal,
-  TextInput, ScrollView, Dimensions, Animated,
+  TextInput, ScrollView, Dimensions, Animated, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -14,15 +14,17 @@ import CompareResults from '../components/CompareResults';
 import ItemDetailModal from '../components/ItemDetailModal';
 import CategoryPickerModal from '../components/CategoryPickerModal';
 import ErrorToast from '../components/ErrorToast';
-import { colors, fonts, layout } from '../theme';
+import { colors, fonts, layout, spacing, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const GRID_PADDING = 17;
-const GRID_GAP = 4;
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+/** Header + / edit assets — same box so both read equal size */
+const HEADER_ACTION_ICON_SIZE = 34;
+const GRID_PADDING = layout.marginHorizontal;
+const GRID_GAP = layout.gridGap;
 const NUM_COLS = 3;
 const CELL_SIZE = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (NUM_COLS - 1)) / NUM_COLS;
+
 const PAGE_SIZE = 30;
-const CAMERA_VERTICAL_GAP = 20;
 
 const FILTER_CATS = ['All', 'Tops', 'Pants', 'Dresses', 'Outerwear', 'Shoes', 'Accessories', 'Activewear', 'Other'];
 
@@ -40,6 +42,7 @@ interface SimilarItem {
 }
 
 export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
+  const insets = useSafeAreaInsets();
   const [items, setItems] = useState<ClosetItem[]>([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [uploading, setUploading] = useState(false);
@@ -280,13 +283,14 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         >
           <Image
             source={{ uri: item.thumbnail_url || item.url }}
-            style={[styles.cellImage, { opacity: 0.35 }]}
+            style={styles.cellImage}
             resizeMode="contain"
           />
-          <View style={styles.deleteOverlay}>
+          <View style={styles.deleteModeDim} pointerEvents="none" />
+          <View style={styles.deleteOverlay} pointerEvents="box-none">
             <Image
               source={require('../../assets/icons/delete.png')}
-              style={{ width: 32, height: 32 }}
+              style={styles.deleteIcon}
               resizeMode="contain"
             />
           </View>
@@ -334,7 +338,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       {/* ── Add Item Flow (Inline) ── */}
       {addFlow === 'camera' && (
         <View style={styles.addCameraPage}>
-          <View style={styles.addTopHeader}>
+          <View style={[styles.addTopHeader, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
             <Text style={[styles.scanTitle, styles.addHeaderTitleLeft]}>New Item</Text>
             <TouchableOpacity
               onPress={cancelAdd}
@@ -375,7 +379,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
       {addFlow === 'preview' && addImage && (
         <View style={styles.addCameraPage}>
-          <View style={styles.addTopHeader}>
+          <View style={[styles.addTopHeader, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
             <Text style={styles.scanTitle}>Preview</Text>
           </View>
 
@@ -402,7 +406,11 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
       {addFlow === 'edit' && addImage && (
         <View style={styles.addPage}>
-          <ScrollView style={{ width: SCREEN_WIDTH }} contentContainerStyle={{ paddingBottom: 24, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={{ width: SCREEN_WIDTH }}
+            contentContainerStyle={{ paddingBottom: NAV_BAR_RESERVATION + layout.sectionGap, alignItems: 'center' }}
+            showsVerticalScrollIndicator={false}
+          >
 
             {/* Header */}
             <View style={styles.addHeaderRow}>
@@ -476,33 +484,55 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       {/* ── Main Closet View ── */}
       {addFlow === 'idle' && (
         <>
-          <View style={styles.header}>
+          <View style={[styles.header, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
             <Text style={styles.title}>Closet</Text>
             <View style={styles.headerActions}>
-              {/* Left slot: add icon (hidden in delete mode) */}
-              <TouchableOpacity
-                style={styles.headerIconBtn}
-                onPress={deleteMode ? undefined : openAddCamera}
-                activeOpacity={1}
-                disabled={uploading || deleteMode}
-              >
-                {!deleteMode && (
-                  uploading
-                    ? <ActivityIndicator size="small" color={colors.primary} />
-                    : <Image source={require('../../assets/icons/new_item.png')} style={{ width: 32, height: 32, marginTop: -2 }} resizeMode="contain" />
-                )}
-              </TouchableOpacity>
+              {/* Left slot: add (same 44×44 slot as edit; placeholder in delete mode so alignment doesn’t shift) */}
+              {deleteMode ? (
+                <View style={styles.headerIconBtn} pointerEvents="none" />
+              ) : (
+                <TouchableOpacity
+                  style={styles.headerIconBtn}
+                  onPress={openAddCamera}
+                  activeOpacity={1}
+                  disabled={uploading}
+                >
+                  <View style={styles.headerIconGlyphWrap}>
+                    {uploading ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <Image
+                        source={require('../../assets/icons/new_item.png')}
+                        style={styles.headerIconImageInWrap}
+                        resizeMode="contain"
+                      />
+                    )}
+                  </View>
+                </TouchableOpacity>
+              )}
 
-              {/* Right slot: edit icon OR X, always same size */}
+              {/* Right: edit / close — identical outer slot and inner glyph box */}
               <TouchableOpacity
                 style={styles.headerIconBtn}
                 onPress={() => setDeleteMode(prev => !prev)}
                 activeOpacity={1}
               >
-                {deleteMode
-                  ? <Ionicons name="close-outline" size={40} color={colors.primary} />
-                  : <Image source={require('../../assets/icons/edit.png')} style={{ width: 32, height: 32, marginTop: -6 }} resizeMode="contain" />
-                }
+                <View style={styles.headerIconGlyphWrap}>
+                  {deleteMode ? (
+                    <Ionicons
+                      name="close-outline"
+                      size={HEADER_ACTION_ICON_SIZE}
+                      color={colors.primary}
+                      style={styles.headerIonIcon}
+                    />
+                  ) : (
+                    <Image
+                      source={require('../../assets/icons/edit.png')}
+                      style={styles.headerEditGlyphImage}
+                      resizeMode="contain"
+                    />
+                  )}
+                </View>
               </TouchableOpacity>
             </View>
           </View>
@@ -550,6 +580,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           {/* ── Grid ── */}
           <FlatList
             data={filteredItems}
+            extraData={deleteMode}
             renderItem={renderItem}
             keyExtractor={(item) => item.s3_key}
             numColumns={NUM_COLS}
@@ -690,12 +721,20 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   centred: { justifyContent: 'center', alignItems: 'center' },
 
-  // ── Delete overlay on grid cell ──
+  /** Light frosted overlay in edit/delete mode (reference: faded but still readable) */
+  deleteModeDim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+  },
   deleteOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
   } as any,
+  deleteIcon: {
+    width: 32,
+    height: 32,
+  },
 
   // ── Custom delete confirm modal ──
   confirmBackdrop: {
@@ -772,8 +811,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: layout.marginHorizontal,
-    paddingTop: 8,
-    paddingBottom: 16,
+    paddingTop: layout.marginBottom,
+    paddingBottom: layout.sectionGap,
   },
   title: {
     fontSize: 24,
@@ -781,14 +820,46 @@ const styles = StyleSheet.create({
     color: colors.primary, // Matches top-left blue "Closet"
   },
   headerActions: {
-    flexDirection: 'row', gap: 0, alignItems: 'center'
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   headerIconBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
+  },
+  /** Fixed glyph box — both actions use this so vertical position matches */
+  headerIconGlyphWrap: {
+    width: HEADER_ACTION_ICON_SIZE,
+    height: HEADER_ACTION_ICON_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerIconImageInWrap: {
+    width: HEADER_ACTION_ICON_SIZE,
+    height: HEADER_ACTION_ICON_SIZE,
+  },
+  /**
+   * edit.png draws the square lower in the canvas than new_item.png (pencil extends the bbox).
+   * Nudge up so the frames line up; keep same pixel size as +.
+   */
+  headerEditGlyphImage: {
+    width: HEADER_ACTION_ICON_SIZE,
+    height: HEADER_ACTION_ICON_SIZE,
+    transform: [{ translateY: -1 }],
+  },
+  headerIonIcon: {
+    width: HEADER_ACTION_ICON_SIZE,
+    height: HEADER_ACTION_ICON_SIZE,
+    textAlign: 'center',
+    lineHeight: HEADER_ACTION_ICON_SIZE,
+    ...Platform.select({
+      android: { textAlignVertical: 'center' as const, includeFontPadding: false },
+      default: {},
+    }),
   },
   addIconBorder: {
     borderWidth: 2,
@@ -806,7 +877,7 @@ const styles = StyleSheet.create({
   // ── Search ──
   searchRow: {
     paddingHorizontal: layout.marginHorizontal,
-    marginBottom: layout.marginBottom,
+    marginBottom: layout.sectionGap,
   },
   searchBar: {
     flexDirection: 'row',
@@ -830,7 +901,7 @@ const styles = StyleSheet.create({
   filterScrollView: {
     flexGrow: 0,
     flexShrink: 0,
-    marginBottom: 12,
+    marginBottom: layout.sectionGap,
   },
   filterRow: {
     paddingHorizontal: layout.marginHorizontal,
@@ -860,14 +931,16 @@ const styles = StyleSheet.create({
   // ── Grid ──
   listContent: {
     paddingHorizontal: GRID_PADDING,
-    paddingTop: 8,
-    paddingBottom: 100,
+    paddingTop: layout.marginBottom,
+    paddingBottom: NAV_BAR_RESERVATION,
   },
   columnWrapper: { gap: GRID_GAP },
   gridCell: {
     width: CELL_SIZE,
     height: CELL_SIZE,
-    backgroundColor: '#D9D9D9',
+    backgroundColor: colors.backgroundMuted,
+    borderRadius: 4,
+    overflow: 'hidden',
     marginBottom: GRID_GAP,
   },
   cellImage: { width: '100%', height: '100%' },
@@ -886,8 +959,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   retryBtn: {
-    marginTop: 20,
-    paddingHorizontal: 24,
+    marginTop: layout.sectionGap,
+    paddingHorizontal: layout.marginHorizontal,
     paddingVertical: 12,
     backgroundColor: colors.primary,
     borderRadius: 10,
@@ -910,13 +983,13 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: fonts.bold,
     color: colors.textPrimary,
-    marginTop: 20,
+    marginTop: layout.sectionGap,
   },
   comparingSubtext: {
     fontSize: 14,
     fontFamily: fonts.regular,
     color: colors.darkGrey,
-    marginTop: 8,
+    marginTop: spacing.sm,
   },
 
   // ── Add Item Flow ──
@@ -924,27 +997,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     alignItems: 'center',
-    paddingTop: 24,
-    paddingBottom: 110,
+    paddingTop: layout.sectionGap,
   },
   addCameraPage: {
     flex: 1,
     backgroundColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
+    flexDirection: 'column',
+    alignItems: 'stretch',
   },
   addTopHeader: {
-    height: 60,
-    paddingVertical: 8,
+    minHeight: 48,
+    paddingVertical: layout.marginBottom,
     alignItems: 'center',
     justifyContent: 'center',
     width: SCREEN_WIDTH,
     position: 'relative',
-    marginBottom: CAMERA_VERTICAL_GAP,
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
   },
   addHeaderCloseBtn: {
     position: 'absolute',
-    right: 20,
+    right: layout.marginHorizontal,
     top: 10,
     width: 40,
     height: 40,
@@ -952,17 +1025,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addViewfinderWrapper: {
+    flex: 1,
+    minHeight: 0,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: CAMERA_VERTICAL_GAP,
+    marginBottom: layout.sectionGap,
   },
   addHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    width: SCREEN_WIDTH - 40, // same as viewfinderContainer so edges align
-    height: 40,
-    marginBottom: 36,
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
+    minHeight: 40,
+    marginBottom: layout.sectionGap,
   },
   scanTitle: {
     fontSize: 24,
@@ -971,12 +1047,14 @@ const styles = StyleSheet.create({
     lineHeight: 24, // Matches 24px baseline better on RN than generic 21 for 24px font
   },
   addHeaderTitleLeft: {
-    marginLeft: 20,
+    marginLeft: layout.marginHorizontal,
     textAlign: 'left',
   },
   viewfinderContainer: {
+    flex: 1,
     width: 354,
-    height: Math.min(SCREEN_HEIGHT * 0.58, 530),
+    maxWidth: '100%',
+    minHeight: 260,
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.08)',
     borderRadius: 36,
@@ -1082,16 +1160,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     width: SCREEN_WIDTH,
-    paddingHorizontal: 32,
-    marginBottom: CAMERA_VERTICAL_GAP,
+    paddingHorizontal: layout.marginHorizontal,
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
   },
   addPreviewControlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     width: SCREEN_WIDTH,
-    paddingHorizontal: 32,
-    marginBottom: CAMERA_VERTICAL_GAP,
+    paddingHorizontal: layout.marginHorizontal,
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
   },
   addLibraryBtnCircle: {
     width: 93,
@@ -1111,27 +1191,28 @@ const styles = StyleSheet.create({
   },
   addNavBarReservation: {
     width: 354,
-    height: 70,
+    height: NAV_BAR_COLUMN_TAIL,
     alignSelf: 'center',
     borderRadius: 88,
+    flexShrink: 0,
   },
 
   // ── Edit Item ──
   editImageBox: {
-    width: SCREEN_WIDTH - 40,
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
     height: 477,
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.08)',
     borderRadius: 36,
     backgroundColor: '#FAFAFA',
-    marginBottom: 20,
+    marginBottom: layout.sectionGap,
     overflow: 'hidden',
   },
 
   // Material Design Outlined Text Field
   outlinedField: {
-    width: SCREEN_WIDTH - 40,
-    marginBottom: 20,
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
+    marginBottom: layout.sectionGap,
     position: 'relative',
   },
   outlinedLabel: {
@@ -1159,20 +1240,20 @@ const styles = StyleSheet.create({
 
   // Tags section
   editTagsRow: {
-    width: SCREEN_WIDTH - 40,
-    marginBottom: 20,
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
+    marginBottom: layout.sectionGap,
   },
   editTagsTitle: {
     fontSize: 16,
     fontFamily: fonts.medium,
     color: colors.primary,
     lineHeight: 21,
-    marginBottom: 10,
+    marginBottom: layout.marginBottom,
   },
   editTagsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   editTag: {
     height: 32,
@@ -1194,14 +1275,14 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   editSubmitBtn: {
-    width: SCREEN_WIDTH - 40,
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
     height: 56,
     borderRadius: 10,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginTop: 20,
+    marginTop: layout.sectionGap,
     borderBottomWidth: 4,
     borderBottomColor: colors.primaryDark,
   },

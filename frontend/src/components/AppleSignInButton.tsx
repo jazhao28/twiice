@@ -72,11 +72,11 @@ export function AppleSignInButton({
 const styles = StyleSheet.create({
   button: {
     width: BUTTON_WIDTH,
-    height: 56,
+    minHeight: 56,
     backgroundColor: colors.primary,
     borderRadius: 10,
-    paddingVertical: 20,
-    paddingHorizontal: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
@@ -98,8 +98,10 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 14,
+    lineHeight: 20,
     fontFamily: fonts.medium,
     color: colors.textOnPrimary,
+    includeFontPadding: false,
   },
 });
 
