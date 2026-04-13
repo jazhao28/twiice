@@ -302,7 +302,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
               <Ionicons name="arrow-back" size={24} color={colors.primary} />
             </TouchableOpacity>
             <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
-            <TouchableOpacity onPress={reset} activeOpacity={1}>
+            <TouchableOpacity onPress={confirmCompare} activeOpacity={1}>
               <Image 
                 source={require('../../assets/icons/refresh.png')} 
                 style={{ width: 28, height: 28 }} 

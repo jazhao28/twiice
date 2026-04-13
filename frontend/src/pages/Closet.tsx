@@ -579,12 +579,16 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
           {/* ── Grid ── */}
           <FlatList
+            style={styles.closetList}
             data={filteredItems}
             extraData={deleteMode}
             renderItem={renderItem}
             keyExtractor={(item) => item.s3_key}
             numColumns={NUM_COLS}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[
+              styles.listContent,
+              filteredItems.length === 0 && styles.listContentWhenEmpty,
+            ]}
             columnWrapperStyle={styles.columnWrapper}
             showsVerticalScrollIndicator={false}
             refreshControl={
@@ -929,10 +933,17 @@ const styles = StyleSheet.create({
   },
 
   // ── Grid ──
+  closetList: {
+    flex: 1,
+  },
   listContent: {
     paddingHorizontal: GRID_PADDING,
     paddingTop: layout.marginBottom,
     paddingBottom: NAV_BAR_RESERVATION,
+  },
+  /** Fill list viewport so empty state centers between filters and navbar reservation */
+  listContentWhenEmpty: {
+    flexGrow: 1,
   },
   columnWrapper: { gap: GRID_GAP },
   gridCell: {
@@ -947,7 +958,7 @@ const styles = StyleSheet.create({
 
   // ── Empty state ──
   emptyState: {
-    height: 541,
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

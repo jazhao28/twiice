@@ -7,6 +7,8 @@ import {
   Dimensions,
   TouchableOpacity,
   ViewToken,
+  Image,
+  ImageSourcePropType,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
@@ -15,7 +17,8 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // ─── Data types ────────────────────────────────────────────────────────────────
 
-interface ImagePlaceholder {
+interface SlideImage {
+  source: ImageSourcePropType;
   width: number;
   height: number;
 }
@@ -36,7 +39,7 @@ interface Slide {
   descriptionWidth: number;
   descriptionFontFamily: string;
   // Layout
-  image?: ImagePlaceholder;
+  image?: SlideImage;
 }
 
 // ─── Slide definitions ─────────────────────────────────────────────────────────
@@ -55,7 +58,7 @@ const SLIDES: Slide[] = [
     descriptionWidth: 253,
     descriptionFontFamily: fonts.regular,
     ctaLabel: "here's how",
-    image: { width: 143, height: 143 },
+    image: { source: require('../../assets/icons/welcome.png'), width: 143, height: 143 },
   },
   {
     id: '2',
@@ -67,7 +70,7 @@ const SLIDES: Slide[] = [
     descriptionLineHeight: 21,
     descriptionWidth: 282,
     descriptionFontFamily: fonts.medium,
-    image: { width: 223, height: 270 },
+    image: { source: require('../../assets/icons/upload.png'), width: 223, height: 270 },
   },
   {
     id: '3',
@@ -79,7 +82,7 @@ const SLIDES: Slide[] = [
     descriptionLineHeight: 21,
     descriptionWidth: 282,
     descriptionFontFamily: fonts.medium,
-    image: { width: 223, height: 270 },
+    image: { source: require('../../assets/icons/scan.png'), width: 223, height: 270 },
   },
   {
     id: '4',
@@ -91,11 +94,11 @@ const SLIDES: Slide[] = [
     descriptionLineHeight: 21,
     descriptionWidth: 282,
     descriptionFontFamily: fonts.medium,
-    image: { width: 223, height: 270 },
+    image: { source: require('../../assets/icons/analyze.png'), width: 223, height: 270 },
   },
   {
     id: '5',
-    title: 'scan',
+    title: 'save',
     titleSize: 64,
     titleLineHeight: 64,
     description: 'save your money and the planet!',
@@ -103,7 +106,7 @@ const SLIDES: Slide[] = [
     descriptionLineHeight: 21,
     descriptionWidth: 282,
     descriptionFontFamily: fonts.medium,
-    image: { width: 154, height: 187 },
+    image: { source: require('../../assets/icons/save.png'), width: 154, height: 187 },
   },
 ];
 
@@ -163,9 +166,8 @@ function OnboardingSlide({
   onNext: () => void;
   onComplete: () => void;
 }) {
-  const content = (
-    <>
-      {/* ── Text block ── */}
+  return (
+    <View style={slideStyles.root}>
       <View style={slideStyles.textBlock}>
         {slide.welcomeLabel ? (
           <Text style={slideStyles.welcomeLabel}>{slide.welcomeLabel}</Text>
@@ -206,49 +208,50 @@ function OnboardingSlide({
         ) : null}
       </View>
 
-      {/* ── Image placeholder ── */}
+      <View style={slideStyles.spacer} />
+
+      {/* ── Image ── */}
       {slide.image ? (
-        <View
-          style={[
-            slideStyles.imagePlaceholder,
-            { width: slide.image.width, height: slide.image.height },
-          ]}
+        <Image
+          source={slide.image.source}
+          style={{ width: slide.image.width, height: slide.image.height }}
+          resizeMode="contain"
         />
       ) : null}
-    </>
-  );
 
-  if (isLast) {
-    // Last slide: centered content area + button pinned to bottom
-    return (
-      <View style={slideStyles.root}>
-        <View style={slideStyles.centeredArea}>{content}</View>
-        <TouchableOpacity
-          style={slideStyles.getStartedBtn}
-          onPress={onComplete}
-          activeOpacity={1}
-        >
-          <Text style={slideStyles.getStartedText}>Let's get started!</Text>
-        </TouchableOpacity>
+      <View style={slideStyles.spacer} />
+
+      <View style={slideStyles.buttonWrap}>
+        {isLast ? (
+          <TouchableOpacity
+            style={slideStyles.getStartedBtn}
+            onPress={onComplete}
+            activeOpacity={1}
+          >
+            <Text style={slideStyles.getStartedText}>Let's get started!</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
-    );
-  }
-
-  return <View style={slideStyles.root}>{content}</View>;
+    </View>
+  );
 }
 
 const slideStyles = StyleSheet.create({
   root: {
     width: SCREEN_WIDTH,
     flex: 1,
+    paddingTop: 110,
+    paddingBottom: 24,
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  // Last slide only — allows button to sit at the bottom
-  centeredArea: {
+  spacer: {
     flex: 1,
-    alignItems: 'center',
+  },
+  buttonWrap: {
+    height: 80,
+    width: '100%',
     justifyContent: 'center',
+    alignItems: 'center',
   },
   textBlock: {
     alignItems: 'center',
@@ -301,24 +304,15 @@ const slideStyles = StyleSheet.create({
     fontSize: 16,
     color: colors.primary,
   },
-  imagePlaceholder: {
-    backgroundColor: '#D9D9D9',
-    borderWidth: 1,
-    borderColor: '#000000',
-    marginTop: 60,
-  },
-  imagePlaceholderLast: {},
   getStartedBtn: {
-    marginBottom: 24,
     width: 354,
-    height: 56,
     backgroundColor: colors.primary,
     borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    paddingVertical: 20,
+    paddingVertical: 16,
     paddingHorizontal: 10,
     borderBottomWidth: 4,
     borderBottomColor: colors.primaryDark,
