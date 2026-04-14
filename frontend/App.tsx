@@ -31,6 +31,7 @@ import {
   Roboto_700Bold,
 } from '@expo-google-fonts/roboto';
 import { colors, fonts, typography, layout } from './src/theme';
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 
 type Screen = 'upload' | 'closet' | 'account';
 
@@ -42,7 +43,6 @@ interface User {
 }
 
 
-
 const FACTS = [
   "Most clothing items are only worn 7–10 times before being discarded.",
   "Around 85% of all textiles end up in landfills each year.",
@@ -51,11 +51,17 @@ const FACTS = [
   "Extending a garment’s life by 9 months can reduce its environmental impact by up to 30%.",
 ];
 
-import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+export default function App() {
+  return (
+    <ThemeProvider>
+      <InnerApp />
+    </ThemeProvider>
+  );
+}
 
 function InnerApp() {
   const { theme, isDark } = useTheme();
-  
+
   const [fontsLoaded] = useFonts({
     Roboto_400Regular,
     Roboto_500Medium,
@@ -68,8 +74,10 @@ function InnerApp() {
   const [screen, setScreen] = useState<Screen>('upload');
   const [isLoading, setIsLoading] = useState(true);
   const [isPostLoginLoading, setIsPostLoginLoading] = useState(false);
+  // null = still loading from storage; false = show onboarding; true = skip
   const [hasSeenOnboarding, setHasSeenOnboardingState] = useState<boolean | null>(null);
-  
+
+  // Pick a random fact exactly once when the App mounts
   const [randomFact] = useState(() => FACTS[Math.floor(Math.random() * FACTS.length)]);
 
   useEffect(() => {
@@ -91,6 +99,7 @@ function InnerApp() {
       }
     } catch (error) {
       console.error('Auto-login failed:', error);
+      // Ensure we never stay stuck on the loading screen
       setHasSeenOnboardingState(false);
     } finally {
       setIsLoading(false);
@@ -110,6 +119,7 @@ function InnerApp() {
       if (token) setAccessToken(token);
     });
 
+    // Artificial delay to show the "Did you know?" screen after login
     setTimeout(() => {
       setIsPostLoginLoading(false);
     }, 3000);
@@ -136,18 +146,20 @@ function InnerApp() {
     );
   };
 
+
+
   if (isLoading || isPostLoginLoading || !fontsLoaded || hasSeenOnboarding === null) {
     return (
       <SafeAreaProvider>
         <View style={[styles.container, styles.centerContent, { backgroundColor: theme.background }]}>
-          <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
-          <Image 
-            source={require('./assets/icons/socks.gif')} 
-            style={styles.loadingGif} 
+          <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+          <Image
+            source={require('./assets/icons/socks.gif')}
+            style={styles.loadingGif}
           />
           <View style={styles.loadingTextWrap}>
-            <Text style={[styles.didYouKnowTitle, { color: theme.primary }]}>Did you know?</Text>
-            <Text style={[styles.didYouKnowText, { color: theme.primary }]}>
+            <Text style={styles.didYouKnowTitle}>Did you know?</Text>
+            <Text style={styles.didYouKnowText}>
               {randomFact}
             </Text>
           </View>
@@ -160,7 +172,7 @@ function InnerApp() {
     return (
       <SafeAreaProvider>
         <View style={[styles.container, { backgroundColor: theme.background }]}>
-          <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+          <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
           <Login onLoginSuccess={handleLoginSuccess} />
         </View>
       </SafeAreaProvider>
@@ -171,7 +183,7 @@ function InnerApp() {
     return (
       <SafeAreaProvider>
         <View style={[styles.container, { backgroundColor: theme.background }]}>
-          <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+          <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
           <Onboarding onComplete={handleOnboardingComplete} />
         </View>
       </SafeAreaProvider>
@@ -181,7 +193,8 @@ function InnerApp() {
   return (
     <SafeAreaProvider>
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+        {/* Home/camera is unmounted when not active so the camera releases properly */}
         {screen === 'upload' ? (
           <View style={styles.screen}>
             <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
@@ -201,17 +214,10 @@ function InnerApp() {
   );
 }
 
-export default function App() {
-  return (
-    <ThemeProvider>
-      <InnerApp />
-    </ThemeProvider>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#ffffff',
   },
   screen: {
     flex: 1,
@@ -243,6 +249,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 24,
     lineHeight: 28,
+    color: colors.primary,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -250,6 +257,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 16,
     lineHeight: 21,
+    color: colors.primary,
     textAlign: 'center',
   },
 });
