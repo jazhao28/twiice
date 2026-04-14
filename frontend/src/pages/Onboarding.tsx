@@ -147,10 +147,10 @@ const dotStyles = StyleSheet.create({
     borderRadius: 5,
   },
   dotActive: {
-    backgroundColor: theme.primary,
+    backgroundColor: colors.primary,
   },
   dotInactive: {
-    backgroundColor: theme.backgroundMuted,
+    backgroundColor: colors.backgroundMuted,
   },
 });
 
@@ -262,7 +262,7 @@ const slideStyles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 21,
     letterSpacing: 0,
-    color: theme.primary,
+    color: colors.primary,
     textAlign: 'center',
     marginTop: 0,
     marginBottom: 8,
@@ -271,7 +271,7 @@ const slideStyles = StyleSheet.create({
   title: {
     fontFamily: fonts.regular,
     letterSpacing: 0.25,
-    color: theme.primary,
+    color: colors.primary,
     textAlign: 'center',
     includeFontPadding: false,
   },
@@ -281,7 +281,7 @@ const slideStyles = StyleSheet.create({
   },
   description: {
     letterSpacing: 0,
-    color: theme.primary,
+    color: colors.primary,
     textAlign: 'center',
     marginTop: 8,
     includeFontPadding: false,
@@ -293,21 +293,21 @@ const slideStyles = StyleSheet.create({
   },
   ctaBase: {
     textAlign: 'center',
-    color: theme.primary,
+    color: colors.primary,
   },
   ctaBold: {
     fontFamily: fonts.bold,
     fontSize: 14,
-    color: theme.primary,
+    color: colors.primary,
   },
   ctaArrow: {
     fontFamily: fonts.medium,
     fontSize: 16,
-    color: theme.primary,
+    color: colors.primary,
   },
   getStartedBtn: {
     width: 354,
-    backgroundColor: theme.primary,
+    backgroundColor: colors.primary,
     borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -316,12 +316,12 @@ const slideStyles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 10,
     borderBottomWidth: 4,
-    borderBottomColor: theme.primaryDark,
+    borderBottomColor: colors.primaryDark,
   },
   getStartedText: {
     fontFamily: fonts.medium,
     fontSize: 14,
-    color: theme.textOnPrimary,
+    color: colors.textOnPrimary,
   },
 });
 

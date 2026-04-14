@@ -3,7 +3,7 @@
     "name": "Twiice",
     "slug": "twiice",
     "version": "1.0.0",
-    "scheme": "twiice",
+    "scheme": "closetlens",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -14,7 +14,7 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.twiice.app",
+      "bundleIdentifier": "com.closetlens.app",
       "newArchEnabled": false,
       "entitlements": {
         "com.apple.developer.applesignin": [
@@ -24,7 +24,7 @@
       "appleTeamId": "P438329H38"
     },
     "android": {
-      "package": "com.twiice.app",
+      "package": "com.closetlens.app",
       "newArchEnabled": false,
       "permissions": [
         "android.permission.RECORD_AUDIO"
