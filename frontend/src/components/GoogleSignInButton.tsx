@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { colors, fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const BUTTON_WIDTH = 354;
 
@@ -24,6 +25,8 @@ export function GoogleSignInButton({
   text = 'Log in with Google',
 }: GoogleSignInButtonProps) {
   const { promptAsync, idToken, loading, error, state, reset } = useGoogleAuth();
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
 
   useEffect(() => {
     if (state === 'success' && idToken) {
@@ -50,7 +53,7 @@ export function GoogleSignInButton({
       activeOpacity={1}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={colors.textOnPrimary} />
+        <ActivityIndicator size="small" color={theme.textOnPrimary} />
       ) : (
         <View style={styles.content}>
           <Image
@@ -65,11 +68,11 @@ export function GoogleSignInButton({
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   button: {
     width: BUTTON_WIDTH,
     minHeight: 56,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     borderRadius: 10,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -77,7 +80,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -95,7 +98,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     fontFamily: fonts.medium,
-    color: colors.textOnPrimary,
+    color: theme.textOnPrimary,
     includeFontPadding: false,
   },
 });

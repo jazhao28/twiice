@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ClosetItem, deleteClosetItem, updateClosetItem } from '../services/api';
 import { colors, fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SECTION_GAP = 20;
@@ -57,6 +58,8 @@ export default function ItemDetailModal({
   onUpdated,
   onDeleteFailed,
 }: ItemDetailModalProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const [localItem, setLocalItem] = useState<ClosetItem | null>(item);
   const [isEditing, setIsEditing]   = useState(false);
   const [editName, setEditName]     = useState('');
@@ -180,10 +183,10 @@ export default function ItemDetailModal({
                   style={{ width: 32, height: 32 }}
                 >
                   {saving
-                    ? <ActivityIndicator size="small" color={colors.primary} />
+                    ? <ActivityIndicator size="small" color={theme.primary} />
                     : <Image
                         source={require('../../assets/icons/edit.png')}
-                        style={{ width: 32, height: 32 }}
+                        style={{ width: 32, height: 32, tintColor: theme.primary }}
                         resizeMode="contain"
                       />
                   }
@@ -194,7 +197,7 @@ export default function ItemDetailModal({
                   activeOpacity={1}
                   style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginLeft: 8 }}
                 >
-                  <Ionicons name="close-outline" size={40} color={colors.primary} />
+                  <Ionicons name="close-outline" size={40} color={theme.primary} />
                 </TouchableOpacity>
               </>
             ) : (
@@ -204,7 +207,7 @@ export default function ItemDetailModal({
                 activeOpacity={1}
                 style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Ionicons name="close-outline" size={40} color={colors.primary} />
+                <Ionicons name="close-outline" size={40} color={theme.primary} />
               </TouchableOpacity>
             )}
           </View>
@@ -301,7 +304,7 @@ export default function ItemDetailModal({
               <View style={styles.editActions}>
                 <TouchableOpacity style={styles.actionBtn} onPress={saveEdit} activeOpacity={1}>
                   {saving
-                    ? <ActivityIndicator color="#fff" />
+                    ? <ActivityIndicator color={theme.textOnPrimary} />
                     : <Text style={styles.actionBtnText}>Save Changes</Text>
                   }
                 </TouchableOpacity>
@@ -314,7 +317,7 @@ export default function ItemDetailModal({
                   disabled={deleting}
                 >
                   {deleting
-                    ? <ActivityIndicator color={colors.primary} />
+                    ? <ActivityIndicator color={theme.primary} />
                     : <Text style={[styles.actionBtnText, styles.deleteBtnText]}>Delete Item</Text>
                   }
                 </TouchableOpacity>
@@ -328,10 +331,10 @@ export default function ItemDetailModal({
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: theme.background,
     alignItems: 'center',
   },
 
@@ -348,7 +351,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   headerRight: {
     flexDirection: 'row',
@@ -369,7 +372,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0,0,0,0.08)',
     borderRadius: 36,
     overflow: 'hidden',
-    backgroundColor: '#FAFAFA',
+    backgroundColor: theme.backgroundMuted,
     marginBottom: SECTION_GAP,
   },
 
@@ -386,7 +389,7 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
     flexShrink: 1,
     marginRight: 8,
   },
@@ -401,19 +404,19 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 20,
     borderRadius: 100,
-    backgroundColor: '#E5E5E5',
+    backgroundColor: theme.backgroundMuted,
     justifyContent: 'center',
     alignItems: 'center',
   },
   tagChipText: {
     fontSize: 13,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   descText: {
     fontSize: 14,
     fontFamily: fonts.regular,
-    color: colors.primary,
+    color: theme.primary,
     marginBottom: SECTION_GAP,
     lineHeight: 16,
     letterSpacing: 0,
@@ -440,23 +443,23 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -9,
     left: 12,
-    backgroundColor: '#fff',
+    backgroundColor: theme.background,
     paddingHorizontal: 4,
     fontSize: 12,
     fontFamily: fonts.medium,
-    color: colors.primary,
+    color: theme.primary,
     zIndex: 1,
   },
   outlinedInput: {
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     borderRadius: 4,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 14,
     fontSize: 16,
     fontFamily: fonts.regular,
-    color: '#000',
+    color: theme.textPrimary,
   },
   editTagsSection: {
     width: '100%',
@@ -465,7 +468,7 @@ const styles = StyleSheet.create({
   editTagsTitle: {
     fontSize: 16,
     fontFamily: fonts.medium,
-    color: colors.primary,
+    color: theme.primary,
     marginBottom: 10,
     lineHeight: 21,
   },
@@ -478,17 +481,17 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: 20,
     borderRadius: 16,
-    backgroundColor: '#E5E5E5',
+    backgroundColor: theme.backgroundMuted,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  editTagActive: { backgroundColor: colors.primary },
+  editTagActive: { backgroundColor: theme.primary },
   editTagText: {
     fontSize: 13,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
-  editTagTextActive: { color: '#fff' },
+  editTagTextActive: { color: theme.textOnPrimary },
 
   // ── Buttons (global spec) ──
   // w:297 h:56 padding:20 10 border-radius:10
@@ -496,12 +499,12 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH - 40,
     height: 56,
     borderRadius: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
   },
   editActions: {
     width: '100%',
@@ -511,16 +514,16 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: '#fff',
+    color: theme.textOnPrimary,
   },
   deleteBtn: {
-    backgroundColor: colors.lightGrey,
+    backgroundColor: theme.backgroundMuted,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
+    borderColor: theme.cardBorder,
     borderBottomWidth: 4,
-    borderBottomColor: '#D0D0D0',
+    borderBottomColor: theme.darkGrey,
   },
   deleteBtnText: {
-    color: colors.primary,
+    color: theme.primary,
   },
 });

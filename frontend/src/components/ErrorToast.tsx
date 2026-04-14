@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Text, StyleSheet, Dimensions } from 'react-native';
 import { fonts, NAV_BAR_RESERVATION, SCREEN_BLOCK_GAP } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const TOAST_BOTTOM = NAV_BAR_RESERVATION + SCREEN_BLOCK_GAP;
 
@@ -13,6 +14,8 @@ interface ErrorToastProps {
 }
 
 export default function ErrorToast({ message, onDismiss, duration = 3500 }: ErrorToastProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -43,7 +46,7 @@ export default function ErrorToast({ message, onDismiss, duration = 3500 }: Erro
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   toast: {
     position: 'absolute',
     alignSelf: 'center',
@@ -55,7 +58,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 20,
     // subtle shadow
-    shadowColor: '#000',
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
@@ -63,7 +66,7 @@ const styles = StyleSheet.create({
     zIndex: 999,
   },
   text: {
-    color: '#fff',
+    color: theme.textOnPrimary,
     fontSize: 16,
     fontFamily: fonts.bold,
     textAlign: 'center',

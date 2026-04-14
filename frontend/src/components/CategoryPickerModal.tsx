@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { colors, fonts, layout } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH =
@@ -65,6 +66,8 @@ export default function CategoryPickerModal({
   onConfirm,
   onCancel,
 }: CategoryPickerModalProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [itemName, setItemName] = useState('');
@@ -140,7 +143,7 @@ export default function CategoryPickerModal({
                     disabled={uploading}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="close" size={18} color={colors.darkGrey} />
+                    <Ionicons name="close" size={18} color={theme.darkGrey} />
                   </TouchableOpacity>
                 </View>
 
@@ -156,11 +159,11 @@ export default function CategoryPickerModal({
                         disabled={uploading}
                       >
                         <View style={[styles.check, active && styles.checkVisible]}>
-                          <Ionicons name="checkmark" size={10} color={colors.textOnPrimary} />
+                          <Ionicons name="checkmark" size={10} color={theme.textOnPrimary} />
                         </View>
                         <CategoryIcon
                           icon={cat.icon}
-                          color={active ? colors.primary : colors.darkGrey}
+                          color={active ? theme.primary : theme.darkGrey}
                         />
                         <Text style={[styles.cardLabel, active && styles.cardLabelActive]}>
                           {cat.label}
@@ -200,7 +203,7 @@ export default function CategoryPickerModal({
                     disabled={uploading}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="chevron-back" size={18} color={colors.darkGrey} />
+                    <Ionicons name="chevron-back" size={18} color={theme.darkGrey} />
                   </TouchableOpacity>
                   <View style={[styles.headerText, { paddingRight: 0, paddingLeft: 12 }]}>
                     <Text style={styles.heading}>Name this item</Text>
@@ -213,7 +216,7 @@ export default function CategoryPickerModal({
                     disabled={uploading}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="close" size={18} color={colors.darkGrey} />
+                    <Ionicons name="close" size={18} color={theme.darkGrey} />
                   </TouchableOpacity>
                 </View>
 
@@ -227,7 +230,7 @@ export default function CategoryPickerModal({
                   ref={inputRef}
                   style={styles.nameInput}
                   placeholder="e.g. Blue linen shirt"
-                  placeholderTextColor={colors.darkGrey}
+                  placeholderTextColor={theme.darkGrey}
                   value={itemName}
                   onChangeText={setItemName}
                   maxLength={60}
@@ -242,7 +245,7 @@ export default function CategoryPickerModal({
                   ref={descriptionRef}
                   style={[styles.nameInput, styles.descInput]}
                   placeholder="e.g. Slightly oversized fit, great for layering"
-                  placeholderTextColor={colors.darkGrey}
+                  placeholderTextColor={theme.darkGrey}
                   value={itemDescription}
                   onChangeText={setItemDescription}
                   maxLength={200}
@@ -263,7 +266,7 @@ export default function CategoryPickerModal({
                   disabled={uploading}
                 >
                   {uploading ? (
-                    <ActivityIndicator color={colors.textOnPrimary} size="small" />
+                    <ActivityIndicator color={theme.textOnPrimary} size="small" />
                   ) : (
                     <Text style={styles.addBtnText}>Add to Closet</Text>
                   )}
@@ -286,18 +289,18 @@ export default function CategoryPickerModal({
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.background,
   },
   banner: {
     width: SCREEN_WIDTH,
     height: 260,
-    backgroundColor: colors.textPrimary,
+    backgroundColor: theme.textPrimary,
   },
   bannerPlaceholder: {
-    backgroundColor: colors.lightGrey,
+    backgroundColor: theme.backgroundMuted,
   },
   sheet: {
     flex: 1,
@@ -320,19 +323,19 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 20,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
+    color: theme.textPrimary,
     marginBottom: 3,
   },
   sub: {
     fontSize: 12,
     fontFamily: fonts.regular,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.lightGrey,
+    backgroundColor: theme.backgroundMuted,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
@@ -347,15 +350,15 @@ const styles = StyleSheet.create({
     height: CARD_HEIGHT,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: colors.cardBorder,
-    backgroundColor: colors.backgroundMuted,
+    borderColor: theme.cardBorder,
+    backgroundColor: theme.backgroundMuted,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   cardActive: {
-    backgroundColor: colors.accent2,
-    borderColor: colors.primary,
+    backgroundColor: theme.primary,
+    borderColor: theme.primary,
   },
   check: {
     position: 'absolute',
@@ -364,7 +367,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
     opacity: 0,
@@ -375,44 +378,44 @@ const styles = StyleSheet.create({
   cardLabel: {
     fontSize: 12,
     fontFamily: fonts.bold,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
     marginTop: 8,
     textAlign: 'center',
   },
   cardLabelActive: {
-    color: colors.primary,
+    color: theme.primary,
   },
   footer: {
     paddingHorizontal: layout.marginHorizontal,
     paddingBottom: 24,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: colors.lightGrey,
+    borderTopColor: theme.backgroundMuted,
   },
   addBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     borderRadius: 16,
     paddingVertical: 18,
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
   },
   addBtnDisabled: {
-    backgroundColor: colors.darkGrey,
-    borderBottomColor: colors.textPrimary,
+    backgroundColor: theme.darkGrey,
+    borderBottomColor: theme.textPrimary,
   },
   addBtnText: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: colors.textOnPrimary,
+    color: theme.textOnPrimary,
     letterSpacing: 0.2,
   },
   categoryBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.accent2,
+    backgroundColor: theme.primary,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 5,
@@ -421,18 +424,18 @@ const styles = StyleSheet.create({
   categoryBadgeText: {
     fontSize: 13,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   nameInput: {
     borderWidth: 1.5,
-    borderColor: colors.cardBorder,
+    borderColor: theme.cardBorder,
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 16,
     fontSize: 16,
     fontFamily: fonts.regular,
-    color: colors.textPrimary,
-    backgroundColor: colors.backgroundMuted,
+    color: theme.textPrimary,
+    backgroundColor: theme.backgroundMuted,
   },
   skipBtn: {
     alignItems: 'center',
@@ -441,12 +444,12 @@ const styles = StyleSheet.create({
   skipText: {
     fontSize: 14,
     fontFamily: fonts.regular,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
   },
   descLabel: {
     fontSize: 13,
     fontFamily: fonts.bold,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
     marginTop: 16,
     marginBottom: 8,
   },

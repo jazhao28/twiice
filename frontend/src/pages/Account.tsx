@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -6,11 +6,11 @@ import {
   TouchableOpacity,
   Image,
   Dimensions,
-  Switch,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts, layout, spacing, NAV_BAR_RESERVATION } from '../theme';
+import { fonts, layout, spacing, NAV_BAR_RESERVATION } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -25,7 +25,8 @@ interface AccountProps {
 }
 
 export default function Account({ user, onLogout }: AccountProps) {
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const { theme, isDark, toggleTheme } = useTheme();
+  const styles = getStyles(theme);
   const insets = useSafeAreaInsets();
 
   return (
@@ -40,11 +41,11 @@ export default function Account({ user, onLogout }: AccountProps) {
         <Text style={styles.title}>Account</Text>
         <View style={styles.darkModeRow}>
           <TouchableOpacity 
-            onPress={() => setIsDarkMode(prev => !prev)} 
+            onPress={toggleTheme} 
             activeOpacity={1}
           >
             <Image 
-              source={isDarkMode ? require('../../assets/icons/dark_mode.png') : require('../../assets/icons/light_mode.png')} 
+              source={isDark ? require('../../assets/icons/dark_mode.png') : require('../../assets/icons/light_mode.png')} 
               style={{ width: 48, height: 48 }} 
               resizeMode="contain" 
             />
@@ -91,10 +92,10 @@ export default function Account({ user, onLogout }: AccountProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.background,
     alignItems: 'center',
   },
   header: {
@@ -107,8 +108,8 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.primary,
-    width: 130, // Specified title container width equivalent
+    color: theme.primary,
+    width: 130,
   },
   darkModeRow: {
     flexDirection: 'row',
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
   darkModeText: {
     fontSize: 14,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
     lineHeight: 16,
   },
@@ -141,13 +142,13 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#EFEFEF',
+    borderColor: theme.cardBorder,
   },
   avatarPlaceholder: {
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -155,36 +156,34 @@ const styles = StyleSheet.create({
   avatarInitial: {
     fontSize: 40,
     fontFamily: fonts.bold,
-    color: '#FFF',
+    color: theme.textOnPrimary,
   },
   nameText: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
     marginBottom: layout.gridGap,
   },
   emailText: {
     fontSize: 14,
     fontFamily: fonts.regular,
-    color: '#999',
+    color: theme.textSecondary,
   },
-  // ── Button Spec ──
-  // width: 354, height: 56, padding: (20, 10), radius: 10
   settingBtn: {
     width: SCREEN_WIDTH - layout.marginHorizontal * 2,
     height: 56,
     borderRadius: 10,
-    backgroundColor: '#E5E5E5',
+    backgroundColor: theme.backgroundMuted,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: layout.sectionGap,
     borderBottomWidth: 4,
-    borderBottomColor: '#CCCCCC',
+    borderBottomColor: theme.cardBorder,
   },
   settingBtnText: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   footer: {
     position: 'absolute',
@@ -196,15 +195,15 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH - layout.marginHorizontal * 2,
     height: 56,
     borderRadius: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
   },
   logoutBtnText: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: '#FFF',
+    color: theme.textOnPrimary,
   },
 });

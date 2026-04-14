@@ -10,7 +10,7 @@ from app.services.user_service import find_or_create_user, find_or_create_user_a
 auth_bp = Blueprint("auth", __name__)
 
 GOOGLE_IOS_CLIENT_ID = os.getenv("GOOGLE_IOS_CLIENT_ID", "301135676819-ps70s016h6lrun5full1bch1ccrqdfhm.apps.googleusercontent.com")
-APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "com.closetlens.app")
+APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "com.twiice.app")
 APPLE_JWKS_URL = "https://appleid.apple.com/auth/keys"
 
 @auth_bp.route("/auth/google", methods=["POST"])

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -146,10 +147,10 @@ const dotStyles = StyleSheet.create({
     borderRadius: 5,
   },
   dotActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
   },
   dotInactive: {
-    backgroundColor: colors.lightGrey,
+    backgroundColor: theme.backgroundMuted,
   },
 });
 
@@ -261,7 +262,7 @@ const slideStyles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 21,
     letterSpacing: 0,
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
     marginTop: 0,
     marginBottom: 8,
@@ -270,7 +271,7 @@ const slideStyles = StyleSheet.create({
   title: {
     fontFamily: fonts.regular,
     letterSpacing: 0.25,
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
     includeFontPadding: false,
   },
@@ -280,7 +281,7 @@ const slideStyles = StyleSheet.create({
   },
   description: {
     letterSpacing: 0,
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
     marginTop: 8,
     includeFontPadding: false,
@@ -292,21 +293,21 @@ const slideStyles = StyleSheet.create({
   },
   ctaBase: {
     textAlign: 'center',
-    color: colors.primary,
+    color: theme.primary,
   },
   ctaBold: {
     fontFamily: fonts.bold,
     fontSize: 14,
-    color: colors.primary,
+    color: theme.primary,
   },
   ctaArrow: {
     fontFamily: fonts.medium,
     fontSize: 16,
-    color: colors.primary,
+    color: theme.primary,
   },
   getStartedBtn: {
     width: 354,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -315,12 +316,12 @@ const slideStyles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 10,
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
   },
   getStartedText: {
     fontFamily: fonts.medium,
     fontSize: 14,
-    color: colors.textOnPrimary,
+    color: theme.textOnPrimary,
   },
 });
 
@@ -331,6 +332,8 @@ interface OnboardingProps {
 }
 
 export default function Onboarding({ onComplete }: OnboardingProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList<Slide>>(null);
 
@@ -389,10 +392,10 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.background,
   },
   skipBtn: {
     position: 'absolute',
@@ -403,7 +406,7 @@ const styles = StyleSheet.create({
   skipText: {
     fontFamily: fonts.medium,
     fontSize: 14,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
   },
   flatList: {
     flex: 1,

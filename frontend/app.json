@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "ClosetLens",
-    "slug": "closetlens",
+    "name": "Twiice",
+    "slug": "twiice",
     "version": "1.0.0",
-    "scheme": "closetlens",
+    "scheme": "twiice",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -14,7 +14,7 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.closetlens.app",
+      "bundleIdentifier": "com.twiice.app",
       "newArchEnabled": false,
       "entitlements": {
         "com.apple.developer.applesignin": [
@@ -24,7 +24,7 @@
       "appleTeamId": "P438329H38"
     },
     "android": {
-      "package": "com.closetlens.app",
+      "package": "com.twiice.app",
       "newArchEnabled": false,
       "permissions": [
         "android.permission.RECORD_AUDIO"

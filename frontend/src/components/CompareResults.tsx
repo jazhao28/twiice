@@ -3,6 +3,7 @@ import { View, Text, ScrollView, Image, StyleSheet, TouchableOpacity } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from './Button';
 import { colors, fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface SimilarItem {
   filename: string;
@@ -18,15 +19,17 @@ interface CompareResultsProps {
   onDelete?: () => void;
 }
 
-const getSimilarityLabel = (score: number): { label: string; color: string } => {
-  if (score >= 0.95) return { label: 'Nearly Identical', color: colors.error };
-  if (score >= 0.90) return { label: 'Very Similar', color: colors.accent1 };
-  if (score >= 0.85) return { label: 'Similar', color: colors.primary };
-  if (score >= 0.75) return { label: 'Somewhat Similar', color: colors.accent1 };
-  return { label: 'Slightly Similar', color: colors.confirmation };
+const getSimilarityLabel = (score: number, theme: any): { label: string; color: string } => {
+  if (score >= 0.95) return { label: 'Nearly Identical', color: theme.error };
+  if (score >= 0.90) return { label: 'Very Similar', color: theme.primary };
+  if (score >= 0.85) return { label: 'Similar', color: theme.primary };
+  if (score >= 0.75) return { label: 'Somewhat Similar', color: theme.primary };
+  return { label: 'Slightly Similar', color: theme.confirmation };
 };
 
 export default function CompareResults({ selectedImageUrl, similarItems, onClose, onDelete }: CompareResultsProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   return (
     <View style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.flex}>
@@ -61,7 +64,7 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
             <View style={styles.similarItemsContainer}>
               <Text style={styles.sectionTitle}>Best Matches</Text>
               {similarItems.map((item) => {
-                const { label, color } = getSimilarityLabel(item.score);
+                const { label, color } = getSimilarityLabel(item.score, theme);
                 return (
                   <View key={item.s3_key} style={styles.similarItemCard}>
                     <View style={styles.similarItemImage}>
@@ -105,10 +108,10 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.background,
   },
   flex: {
     flex: 1,
@@ -130,8 +133,8 @@ const styles = StyleSheet.create({
     marginBottom: 28,
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.08)',
-    backgroundColor: '#FAFAFA',
-    shadowColor: '#000',
+    backgroundColor: theme.backgroundMuted,
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.1,
     shadowRadius: 24,
@@ -151,14 +154,14 @@ const styles = StyleSheet.create({
   resultTitle: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
+    color: theme.textPrimary,
     marginBottom: 12,
     letterSpacing: -0.5,
   },
   resultSubtitle: {
     fontSize: 14,
     fontFamily: fonts.regular,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
     textAlign: 'center',
     marginBottom: 8,
     lineHeight: 24,
@@ -169,18 +172,18 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
+    color: theme.textPrimary,
     marginBottom: 20,
   },
   similarItemCard: {
-    backgroundColor: colors.backgroundMuted,
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 18,
     padding: 18,
     marginBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: colors.cardBorder,
+    borderColor: theme.cardBorder,
   },
   similarItemImage: {
     width: 100,
@@ -189,7 +192,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginRight: 18,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
+    borderColor: theme.cardBorder,
   },
   similarItemInfo: {
     flex: 1,
@@ -202,27 +205,27 @@ const styles = StyleSheet.create({
   similarityPercentage: {
     fontSize: 14,
     fontFamily: fonts.medium,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
   },
   emptyCard: {
-    backgroundColor: colors.accent2,
+    backgroundColor: theme.primary,
     borderRadius: 24,
     padding: 40,
     alignItems: 'center',
     marginBottom: 20,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
   },
   emptyTitle: {
     fontSize: 22,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
     marginBottom: 12,
   },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: fonts.regular,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
     textAlign: 'center',
     lineHeight: 24,
   },
@@ -233,14 +236,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 4,
-    backgroundColor: colors.error,
+    backgroundColor: theme.error,
     borderBottomColor: '#8B0202',
     marginBottom: 12,
   },
   deleteButtonText: {
     fontSize: 14,
     fontFamily: fonts.bold,
-    color: colors.textOnPrimary,
+    color: theme.textOnPrimary,
     letterSpacing: 1,
   },
 });

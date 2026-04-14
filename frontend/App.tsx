@@ -43,7 +43,19 @@ interface User {
 
 
 
-export default function App() {
+const FACTS = [
+  "Most clothing items are only worn 7–10 times before being discarded.",
+  "Around 85% of all textiles end up in landfills each year.",
+  "The average person throws away over 80 pounds of clothing yearly.",
+  "Less than 1% of clothing is recycled into new garments.",
+  "Extending a garment’s life by 9 months can reduce its environmental impact by up to 30%.",
+];
+
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+
+function InnerApp() {
+  const { theme, isDark } = useTheme();
+  
   const [fontsLoaded] = useFonts({
     Roboto_400Regular,
     Roboto_500Medium,
@@ -55,8 +67,10 @@ export default function App() {
   const [accessToken, setAccessToken] = useState<string>('');
   const [screen, setScreen] = useState<Screen>('upload');
   const [isLoading, setIsLoading] = useState(true);
-  // null = still loading from storage; false = show onboarding; true = skip
+  const [isPostLoginLoading, setIsPostLoginLoading] = useState(false);
   const [hasSeenOnboarding, setHasSeenOnboardingState] = useState<boolean | null>(null);
+  
+  const [randomFact] = useState(() => FACTS[Math.floor(Math.random() * FACTS.length)]);
 
   useEffect(() => {
     checkAuth();
@@ -77,7 +91,6 @@ export default function App() {
       }
     } catch (error) {
       console.error('Auto-login failed:', error);
-      // Ensure we never stay stuck on the loading screen
       setHasSeenOnboardingState(false);
     } finally {
       setIsLoading(false);
@@ -90,11 +103,16 @@ export default function App() {
   };
 
   const handleLoginSuccess = (userData: User) => {
+    setIsPostLoginLoading(true);
     setUser(userData);
     setIsAuthenticated(true);
     getAccessToken().then((token: string | null) => {
       if (token) setAccessToken(token);
     });
+
+    setTimeout(() => {
+      setIsPostLoginLoading(false);
+    }, 3000);
   };
 
   const handleLogout = () => {
@@ -118,26 +136,21 @@ export default function App() {
     );
   };
 
-
-
-  if (isLoading || !fontsLoaded || hasSeenOnboarding === null) {
+  if (isLoading || isPostLoginLoading || !fontsLoaded || hasSeenOnboarding === null) {
     return (
       <SafeAreaProvider>
-        <View style={[styles.container, styles.centerContent]}>
-          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading...</Text>
-        </View>
-      </SafeAreaProvider>
-    );
-  }
-
-  if (!hasSeenOnboarding) {
-    return (
-      <SafeAreaProvider>
-        <View style={styles.container}>
-          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-          <Onboarding onComplete={handleOnboardingComplete} />
+        <View style={[styles.container, styles.centerContent, { backgroundColor: theme.background }]}>
+          <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+          <Image 
+            source={require('./assets/icons/socks.gif')} 
+            style={styles.loadingGif} 
+          />
+          <View style={styles.loadingTextWrap}>
+            <Text style={[styles.didYouKnowTitle, { color: theme.primary }]}>Did you know?</Text>
+            <Text style={[styles.didYouKnowText, { color: theme.primary }]}>
+              {randomFact}
+            </Text>
+          </View>
         </View>
       </SafeAreaProvider>
     );
@@ -146,9 +159,20 @@ export default function App() {
   if (!isAuthenticated) {
     return (
       <SafeAreaProvider>
-        <View style={styles.container}>
-          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+          <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
           <Login onLoginSuccess={handleLoginSuccess} />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
+  if (!hasSeenOnboarding) {
+    return (
+      <SafeAreaProvider>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+          <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+          <Onboarding onComplete={handleOnboardingComplete} />
         </View>
       </SafeAreaProvider>
     );
@@ -156,9 +180,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-        {/* Home/camera is unmounted when not active so the camera releases properly */}
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
         {screen === 'upload' ? (
           <View style={styles.screen}>
             <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
@@ -178,10 +201,17 @@ export default function App() {
   );
 }
 
+export default function App() {
+  return (
+    <ThemeProvider>
+      <InnerApp />
+    </ThemeProvider>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   screen: {
     flex: 1,
@@ -200,10 +230,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  loadingText: {
-    color: colors.darkGrey,
-    fontSize: 14,
-    marginTop: layout.sectionGap,
+  loadingGif: {
+    width: 143,
+    height: 143,
+    marginBottom: 32,
+  },
+  loadingTextWrap: {
+    width: 276,
+    alignItems: 'center',
+  },
+  didYouKnowTitle: {
+    fontFamily: fonts.bold,
+    fontSize: 24,
+    lineHeight: 28,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  didYouKnowText: {
     fontFamily: fonts.medium,
+    fontSize: 16,
+    lineHeight: 21,
+    textAlign: 'center',
   },
 });

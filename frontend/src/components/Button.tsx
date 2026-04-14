@@ -1,6 +1,7 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { colors, fonts, borderRadius, layout } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface ButtonProps {
   title: string;
@@ -10,6 +11,8 @@ interface ButtonProps {
 }
 
 export default function Button({ title, onPress, variant = 'primary', disabled = false }: ButtonProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   return (
     <TouchableOpacity
       style={[
@@ -33,7 +36,7 @@ export default function Button({ title, onPress, variant = 'primary', disabled =
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   button: {
     paddingVertical: 16,
     paddingHorizontal: layout.marginHorizontal,
@@ -44,12 +47,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 4, // Added tactile depth
   },
   primary: {
-    backgroundColor: colors.primary,
-    borderBottomColor: colors.primaryDark,
+    backgroundColor: theme.primary,
+    borderBottomColor: theme.primaryDark,
   },
   secondary: {
-    backgroundColor: colors.lightGrey,
-    borderBottomColor: colors.lightGreyDark,
+    backgroundColor: theme.backgroundMuted,
+    borderBottomColor: theme.cardBorder,
   },
   disabled: {
     opacity: 0.5,
@@ -57,9 +60,9 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 14,
     fontFamily: fonts.bold,
-    color: colors.textOnPrimary,
+    color: theme.textOnPrimary,
   },
   textSecondary: {
-    color: colors.primary,
+    color: theme.primary,
   },
 });

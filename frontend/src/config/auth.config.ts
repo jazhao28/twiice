@@ -5,7 +5,7 @@
  * https://console.cloud.google.com/apis/credentials
  * 
  * IMPORTANT:
- * - iOS Client ID must match bundleIdentifier "com.closetlens.app" exactly
+ * - iOS Client ID must match bundleIdentifier "com.twiice.app" exactly
  */
 export const GOOGLE_CLIENT_IDS = {
   // iOS OAuth Client ID (create in Google Cloud Console → Credentials → OAuth 2.0 Client IDs → iOS)
@@ -17,6 +17,6 @@ export const GOOGLE_CLIENT_IDS = {
  * 
  * 1. Go to Google Cloud Console → APIs & Services → Credentials
  * 2. Create OAuth 2.0 Client ID → iOS
- * 3. Bundle ID must be exactly: com.closetlens.app
+ * 3. Bundle ID must be exactly: com.twiice.app
  * 4. Copy the client ID and paste above
  */

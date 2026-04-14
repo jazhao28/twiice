@@ -15,6 +15,7 @@ import ItemDetailModal from '../components/ItemDetailModal';
 import CategoryPickerModal from '../components/CategoryPickerModal';
 import ErrorToast from '../components/ErrorToast';
 import { colors, fonts, layout, spacing, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 /** Header + / edit assets — same box so both read equal size */
@@ -42,6 +43,8 @@ interface SimilarItem {
 }
 
 export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<ClosetItem[]>([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -290,7 +293,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           <View style={styles.deleteOverlay} pointerEvents="box-none">
             <Image
               source={require('../../assets/icons/delete.png')}
-              style={styles.deleteIcon}
+              style={[styles.deleteIcon, { tintColor: theme.primary }]}
               resizeMode="contain"
             />
           </View>
@@ -315,7 +318,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   if (loading) {
     return (
       <View style={[styles.container, styles.centred]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={theme.primary} />
         <Text style={styles.loadingText}>Loading your closet</Text>
       </View>
     );
@@ -345,13 +348,13 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
               style={styles.addHeaderCloseBtn}
               activeOpacity={1}
             >
-              <Ionicons name="close-outline" size={40} color={colors.primary} />
+              <Ionicons name="close-outline" size={40} color={theme.primary} />
             </TouchableOpacity>
           </View>
 
           <View style={styles.addViewfinderWrapper}>
             <View style={styles.viewfinderContainer}>
-            <CameraView ref={cameraRef} style={{ flex: 1 }} facing="back" />
+            <CameraView ref={cameraRef} style={styles.addViewfinderCamera} facing="back" />
             <View style={[styles.scannerCorner, styles.topLeft]} />
             <View style={[styles.scannerCorner, styles.topRight]} />
             <View style={[styles.scannerCorner, styles.bottomLeft]} />
@@ -363,7 +366,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             <TouchableOpacity style={styles.addLibraryBtnCircle} onPress={pickFromLibrary} activeOpacity={1}>
               <Image
                 source={require('../../assets/icons/add_image_icon.png')}
-                style={{ width: 68, height: 68 }}
+                style={[ { width: 68, height: 68 }, { tintColor: theme.primary } ]}
                 resizeMode="contain"
               />
             </TouchableOpacity>
@@ -379,7 +382,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
       {addFlow === 'preview' && addImage && (
         <View style={styles.addCameraPage}>
-          <View style={[styles.addTopHeader, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
+          <View style={[styles.topHeader, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
             <Text style={styles.scanTitle}>Preview</Text>
           </View>
 
@@ -387,16 +390,16 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             <View style={styles.viewfinderContainer}>
               <Image source={{ uri: addImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
               <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
-              <Image source={{ uri: addImage }} style={{ flex: 1 }} resizeMode="contain" />
+              <Image source={{ uri: addImage }} style={styles.previewImage} resizeMode="contain" />
             </View>
           </View>
 
           <View style={styles.addPreviewControlsRow}>
             <TouchableOpacity style={styles.cancelCircle} onPress={cancelAdd} activeOpacity={1}>
-              <Ionicons name="close" size={48} color={colors.primary} />
+              <Ionicons name="close" size={48} color={theme.primary} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.confirmCircle} onPress={confirmPreview} activeOpacity={1}>
-              <Ionicons name="checkmark" size={48} color={colors.textOnPrimary} />
+              <Ionicons name="checkmark" size={48} color={theme.textOnPrimary} />
             </TouchableOpacity>
           </View>
 
@@ -416,7 +419,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             <View style={styles.addHeaderRow}>
               <Text style={styles.scanTitle}>Edit Item</Text>
               <TouchableOpacity onPress={cancelAdd} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="close-outline" size={40} color={colors.primary} />
+                <Ionicons name="close-outline" size={40} color={theme.primary} />
               </TouchableOpacity>
             </View>
 
@@ -473,7 +476,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             {/* Submit */}
             <TouchableOpacity style={styles.editSubmitBtn} onPress={submitItem} disabled={uploading} activeOpacity={1}>
               {uploading
-                ? <ActivityIndicator color="#fff" />
+                ? <ActivityIndicator color={theme.textOnPrimary} />
                 : <Text style={styles.editSubmitText}>Add to Closet</Text>
               }
             </TouchableOpacity>
@@ -499,11 +502,11 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
                 >
                   <View style={styles.headerIconGlyphWrap}>
                     {uploading ? (
-                      <ActivityIndicator size="small" color={colors.primary} />
+                      <ActivityIndicator size="small" color={theme.primary} />
                     ) : (
                       <Image
                         source={require('../../assets/icons/new_item.png')}
-                        style={styles.headerIconImageInWrap}
+                        style={[styles.headerIconImageInWrap, { tintColor: theme.primary }]}
                         resizeMode="contain"
                       />
                     )}
@@ -522,13 +525,13 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
                     <Ionicons
                       name="close-outline"
                       size={HEADER_ACTION_ICON_SIZE}
-                      color={colors.primary}
+                      color={theme.primary}
                       style={styles.headerIonIcon}
                     />
                   ) : (
                     <Image
                       source={require('../../assets/icons/edit.png')}
-                      style={styles.headerEditGlyphImage}
+                      style={[styles.headerEditGlyphImage, { tintColor: theme.primary }]}
                       resizeMode="contain"
                     />
                   )}
@@ -543,13 +546,13 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search your closet"
-                placeholderTextColor={colors.primary}
+                placeholderTextColor={theme.primary}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 returnKeyType="search"
                 clearButtonMode="while-editing"
               />
-              <Ionicons name="search" size={20} color={colors.primary} style={styles.searchIcon} />
+              <Ionicons name="search" size={20} color={theme.primary} style={styles.searchIcon} />
             </View>
           </View>
 
@@ -592,7 +595,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             columnWrapperStyle={styles.columnWrapper}
             showsVerticalScrollIndicator={false}
             refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
             }
             onEndReached={loadMore}
             onEndReachedThreshold={0.5}
@@ -603,7 +606,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             }
             ListFooterComponent={
               visibleCount < items.length
-                ? <ActivityIndicator style={{ marginVertical: 16 }} color={colors.primary} />
+                ? <ActivityIndicator style={{ marginVertical: 16 }} color={theme.primary} />
                 : null
             }
           />
@@ -614,7 +617,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       {comparing && (
         <View style={styles.comparingOverlay}>
           <View style={styles.comparingContent}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={theme.primary} />
             <Text style={styles.comparingText}>Comparing</Text>
             <Text style={styles.comparingSubtext}>Finding similar items…</Text>
           </View>
@@ -720,15 +723,15 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: theme.background },
   flex: { flex: 1 },
   centred: { justifyContent: 'center', alignItems: 'center' },
 
   /** Light frosted overlay in edit/delete mode (reference: faded but still readable) */
   deleteModeDim: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.65)' : 'rgba(255, 255, 255, 0.65)',
   },
   deleteOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -749,10 +752,10 @@ const styles = StyleSheet.create({
   },
   confirmCard: {
     width: SCREEN_WIDTH - 60,
-    backgroundColor: '#fff',
+    backgroundColor: theme.background,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     overflow: 'hidden',
   },
   confirmThumb: {
@@ -763,7 +766,7 @@ const styles = StyleSheet.create({
   confirmTitle: {
     fontSize: 22,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
     paddingVertical: 20,
     paddingHorizontal: 16,
@@ -771,7 +774,7 @@ const styles = StyleSheet.create({
   confirmBtnRow: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: colors.primary,
+    borderTopColor: theme.primary,
   },
   confirmBtn: {
     flex: 1,
@@ -789,23 +792,23 @@ const styles = StyleSheet.create({
   },
   confirmBtnDivider: {
     width: 1,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
   },
   confirmBtnTextNo: {
     fontSize: 18,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   confirmBtnTextYes: {
     fontSize: 18,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
 
   loadingText: {
     marginTop: 16,
     fontSize: 14,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
     fontFamily: fonts.medium,
   },
 
@@ -821,7 +824,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.primary, // Matches top-left blue "Closet"
+    color: theme.primary, // Matches top-left blue "Closet"
   },
   headerActions: {
     flexDirection: 'row',
@@ -867,7 +870,7 @@ const styles = StyleSheet.create({
   },
   addIconBorder: {
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     borderRadius: 6,
     width: 28,
     height: 28,
@@ -886,9 +889,9 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.background,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     borderRadius: 28,
     paddingHorizontal: 24,
     height: 56,
@@ -897,7 +900,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontFamily: fonts.medium,
-    color: colors.primary,
+    color: theme.primary,
   },
   searchIcon: { marginLeft: 8 },
 
@@ -916,20 +919,20 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: 20,
     borderRadius: 16,
-    backgroundColor: '#E5E5E5',
+    backgroundColor: theme.backgroundMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   filterChipActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
   },
   filterChipText: {
     fontSize: 14,
     fontFamily: fonts.medium,
-    color: colors.primary,
+    color: theme.primary,
   },
   filterChipTextActive: {
-    color: '#FFF',
+    color: theme.textOnPrimary,
   },
 
   // ── Grid ──
@@ -938,8 +941,8 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: GRID_PADDING,
-    paddingTop: layout.marginBottom,
     paddingBottom: NAV_BAR_RESERVATION,
+    gap: GRID_GAP,
   },
   /** Fill list viewport so empty state centers between filters and navbar reservation */
   listContentWhenEmpty: {
@@ -949,7 +952,7 @@ const styles = StyleSheet.create({
   gridCell: {
     width: CELL_SIZE,
     height: CELL_SIZE,
-    backgroundColor: colors.backgroundMuted,
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: GRID_GAP,
@@ -973,13 +976,13 @@ const styles = StyleSheet.create({
     marginTop: layout.sectionGap,
     paddingHorizontal: layout.marginHorizontal,
     paddingVertical: 12,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     borderRadius: 10,
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
   },
   retryText: {
-    color: '#FFF',
+    color: theme.textOnPrimary,
     fontFamily: fonts.bold,
   },
 
@@ -993,34 +996,48 @@ const styles = StyleSheet.create({
   comparingText: {
     fontSize: 20,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
+    color: theme.textPrimary,
     marginTop: layout.sectionGap,
   },
   comparingSubtext: {
     fontSize: 14,
     fontFamily: fonts.regular,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
     marginTop: spacing.sm,
   },
 
   // ── Add Item Flow ──
   addPage: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: theme.background,
     alignItems: 'center',
     paddingTop: layout.sectionGap,
   },
   addCameraPage: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.background,
     flexDirection: 'column',
     alignItems: 'stretch',
+  },
+  topHeader: {
+    paddingVertical: layout.marginBottom,
+    minHeight: 48,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
   },
   addTopHeader: {
     minHeight: 48,
     paddingVertical: layout.marginBottom,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
+    flexDirection: 'row',
     width: SCREEN_WIDTH,
     position: 'relative',
     marginBottom: layout.sectionGap,
@@ -1043,6 +1060,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: layout.sectionGap,
   },
+  addViewfinderCamera: {
+    ...StyleSheet.absoluteFillObject,
+  },
   addHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1054,7 +1074,7 @@ const styles = StyleSheet.create({
   scanTitle: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
     lineHeight: 24, // Matches 24px baseline better on RN than generic 21 for 24px font
   },
   addHeaderTitleLeft: {
@@ -1063,26 +1083,25 @@ const styles = StyleSheet.create({
   },
   viewfinderContainer: {
     flex: 1,
-    width: 354,
+    width: SCREEN_WIDTH - 40,
     maxWidth: '100%',
     minHeight: 260,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.08)',
+    borderColor: theme.cardBorder,
     borderRadius: 36,
     overflow: 'hidden',
-    alignSelf: 'center',
-    shadowColor: '#000',
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.1,
     shadowRadius: 24,
     elevation: 8,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: theme.backgroundMuted,
   },
   scannerCorner: {
     position: 'absolute',
     width: 40,
     height: 40,
-    borderColor: '#FFFFFF',
+    borderColor: theme.background,
   },
   topLeft: {
     top: 32,
@@ -1142,36 +1161,29 @@ const styles = StyleSheet.create({
     width: 93,
     height: 93,
     borderRadius: 46.5,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.backgroundMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.15,
     shadowRadius: 20,
     elevation: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.05)',
   },
   confirmCircle: {
     width: 93,
     height: 93,
     borderRadius: 46.5,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
   },
   addCameraControlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 32,
     width: SCREEN_WIDTH,
-    paddingHorizontal: layout.marginHorizontal,
     marginBottom: layout.sectionGap,
     flexShrink: 0,
   },
@@ -1201,7 +1213,7 @@ const styles = StyleSheet.create({
     height: 93,
   },
   addNavBarReservation: {
-    width: 354,
+    width: SCREEN_WIDTH - 40,
     height: NAV_BAR_COLUMN_TAIL,
     alignSelf: 'center',
     borderRadius: 88,
@@ -1215,7 +1227,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.08)',
     borderRadius: 36,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: theme.backgroundMuted,
     marginBottom: layout.sectionGap,
     overflow: 'hidden',
   },
@@ -1230,23 +1242,23 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -9,
     left: 12,
-    backgroundColor: '#fff',
+    backgroundColor: theme.background,
     paddingHorizontal: 4,
     fontSize: 12,
     fontFamily: fonts.medium,
-    color: colors.primary,
+    color: theme.primary,
     zIndex: 1,
   },
   outlinedInput: {
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     borderRadius: 4,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 14,
     fontSize: 16,
     fontFamily: fonts.regular,
-    color: colors.textPrimary,
+    color: theme.textPrimary,
   },
 
   // Tags section
@@ -1257,7 +1269,7 @@ const styles = StyleSheet.create({
   editTagsTitle: {
     fontSize: 16,
     fontFamily: fonts.medium,
-    color: colors.primary,
+    color: theme.primary,
     lineHeight: 21,
     marginBottom: layout.marginBottom,
   },
@@ -1271,35 +1283,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#E5E5E5',
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 16,
   },
   editTagActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
   },
   editTagText: {
     fontSize: 13,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   editTagTextActive: {
-    color: '#fff',
+    color: theme.textOnPrimary,
   },
   editSubmitBtn: {
     width: SCREEN_WIDTH - layout.marginHorizontal * 2,
     height: 56,
     borderRadius: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
     marginTop: layout.sectionGap,
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
   },
   editSubmitText: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: '#fff',
+    color: theme.textOnPrimary,
   },
 });

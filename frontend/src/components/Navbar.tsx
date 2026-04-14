@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet, Image, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts } from '../theme';
+import { fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 type Screen = 'upload' | 'closet' | 'account';
 
@@ -19,7 +20,10 @@ function navBarBottomPadding(insetBottom: number): number {
 }
 
 export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
+  
   const scanActive    = activeScreen === 'upload';
   const closetActive  = activeScreen === 'closet';
   const profileActive = activeScreen === 'account';
@@ -34,7 +38,7 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
         >
           <Image
             source={scanActive ? require('../../assets/icons/camera_active.png') : require('../../assets/icons/camera_inactive.png')}
-            style={styles.icon}
+            style={[styles.icon, { tintColor: scanActive ? theme.textOnPrimary : theme.primary }]}
             resizeMode="contain"
           />
           <Text style={[styles.label, scanActive && styles.labelActive]}>Scan</Text>
@@ -47,7 +51,7 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
         >
           <Image
             source={closetActive ? require('../../assets/icons/hanger_active.png') : require('../../assets/icons/hanger_inactive.png')}
-            style={styles.icon}
+            style={[styles.icon, { tintColor: closetActive ? theme.textOnPrimary : theme.primary }]}
             resizeMode="contain"
           />
           <Text style={[styles.label, closetActive && styles.labelActive]}>Closet</Text>
@@ -60,7 +64,7 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
         >
           <Image
             source={profileActive ? require('../../assets/icons/profile_active.png') : require('../../assets/icons/profile_inactive.png')}
-            style={{ width: 24, height: 24 }}
+            style={[styles.icon, { transform: [{ scale: 0.8 }], tintColor: profileActive ? theme.textOnPrimary : theme.primary }]}
             resizeMode="contain"
           />
           <Text style={[styles.label, profileActive && styles.labelActive]}>Profile</Text>
@@ -72,21 +76,21 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   wrapper: {
     alignItems: 'center',
   },
   bar: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.background,
     width: SCREEN_WIDTH - 40,
     height: 64, // Increased height
     borderRadius: 88.06,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     padding: 3, // Reduced padding so active pill takes more space
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 10,
@@ -101,7 +105,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tabActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
   },
   icon: {
     width: 28.18,
@@ -111,11 +115,11 @@ const styles = StyleSheet.create({
     fontSize: 12.33,
     fontFamily: fonts.regular,
     lineHeight: 14.09,
-    color: colors.primary,
+    color: theme.primary,
     marginTop: 2,
     textAlign: 'center',
   },
   labelActive: {
-    color: '#FFFFFF',
+    color: theme.textOnPrimary,
   },
 });

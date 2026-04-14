@@ -14,12 +14,15 @@ import { AppleSignInButton } from '../components/AppleSignInButton';
 import { verifyGoogleToken, verifyAppleToken } from '../services/api';
 import { saveAuth } from '../utils/authStorage';
 import { colors, fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface LoginProps {
   onLoginSuccess: (user: { id: string; email: string; name: string; picture?: string }) => void;
 }
 
 export default function Login({ onLoginSuccess }: LoginProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const [verifying, setVerifying] = useState(false);
 
   const handleGoogleSignIn = async (idToken: string) => {
@@ -65,7 +68,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   if (verifying) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
@@ -103,10 +106,10 @@ export default function Login({ onLoginSuccess }: LoginProps) {
 
 const BUTTON_WIDTH = 354;
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.background,
   },
   brandingArea: {
     flex: 1,
@@ -123,7 +126,7 @@ const styles = StyleSheet.create({
     fontSize: 96,
     lineHeight: 96,
     letterSpacing: 0.25,
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
   },
   subtitle: {
@@ -131,7 +134,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 21,
     letterSpacing: 0,
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
     marginTop: 4,
   },
@@ -144,20 +147,20 @@ const styles = StyleSheet.create({
     width: BUTTON_WIDTH,
     minHeight: 56,
     borderRadius: 10,
-    backgroundColor: colors.lightGrey,
+    backgroundColor: theme.backgroundMuted,
     paddingVertical: 14,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     borderBottomWidth: 4,
-    borderBottomColor: colors.lightGreyDark,
+    borderBottomColor: theme.cardBorder,
   },
   createAccountText: {
     fontFamily: fonts.medium,
     fontSize: 14,
     lineHeight: 20,
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
     includeFontPadding: false,
   },

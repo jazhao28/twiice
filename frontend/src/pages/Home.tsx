@@ -15,7 +15,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { getCloset, compareImages } from '../services/api';
-import { colors, fonts, layout, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
+import { fonts, layout, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const MATCH_CAROUSEL_WIDTH = 268;
@@ -46,6 +47,8 @@ interface SimilarItem {
 type FlowState = 'idle' | 'preview' | 'comparing' | 'results' | 'error';
 
 export default function Home({ onGoToCloset, accessToken }: HomeProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [flowState, setFlowState] = useState<FlowState>('idle');
@@ -159,7 +162,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
       return (
         <SafeAreaView style={styles.container} edges={['top']}>
           <View style={styles.permissionInner}>
-            <Ionicons name="camera-outline" size={56} color={colors.darkGrey} style={{ marginBottom: 16 }} />
+            <Ionicons name="camera-outline" size={56} color={theme.darkGrey} style={{ marginBottom: 16 }} />
             <Text style={styles.permissionTitle}>Camera Access Needed</Text>
             <Text style={styles.permissionSub}>
               Allow camera access to scan items from your closet.
@@ -208,7 +211,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           <TouchableOpacity style={styles.libraryBtnCircle} onPress={pickFromLibrary} activeOpacity={1}>
             <Image 
               source={require('../../assets/icons/add_image_icon.png')} 
-              style={{ width: 68, height: 68 }} 
+              style={[{ width: 68, height: 68 }, { tintColor: theme.primary }]} 
               resizeMode="contain" 
             />
           </TouchableOpacity>
@@ -252,10 +255,10 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         {/* Item 3: Action Controls Row */}
         <View style={styles.previewControlsRow}>
           <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={1}>
-            <Ionicons name="close" size={48} color={colors.primary} />
+            <Ionicons name="close" size={48} color={theme.primary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={1}>
-            <Ionicons name="checkmark" size={48} color={colors.textOnPrimary} />
+            <Ionicons name="checkmark" size={48} color={theme.textOnPrimary} />
           </TouchableOpacity>
         </View>
         
@@ -274,11 +277,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.analyzingContainer}>
-          <View style={styles.analyzingImageWrap}>
-            <Image source={{ uri: selectedImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
-            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
-            <Image source={{ uri: selectedImage }} style={styles.analyzingImage} resizeMode="contain" />
-          </View>
+          <Image 
+            source={require('../../assets/icons/socks.gif')} 
+            style={{ width: 143, height: 143 }} 
+            resizeMode="contain"
+          />
           <Text style={styles.analyzingText}>Analyzing...</Text>
           <View style={styles.progressTrack}>
             <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
@@ -299,13 +302,13 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         <View style={styles.resultsHeaderContainer}>
           <View style={styles.resultsOverlayHeader}>
             <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={1}>
-              <Ionicons name="arrow-back" size={24} color={colors.primary} />
+              <Ionicons name="arrow-back" size={24} color={theme.primary} />
             </TouchableOpacity>
             <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
             <TouchableOpacity onPress={confirmCompare} activeOpacity={1}>
               <Image 
                 source={require('../../assets/icons/refresh.png')} 
-                style={{ width: 28, height: 28 }} 
+                style={[ { width: 28, height: 28 }, { tintColor: theme.primary } ]}
                 resizeMode="contain" 
               />
             </TouchableOpacity>
@@ -421,16 +424,16 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   return null;
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.background,
   },
 
   // ── Camera / Idle ─────────────────────────────────────────────────────────
   cameraPage: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.background,
     flexDirection: 'column',
     alignItems: 'stretch',
   },
@@ -446,7 +449,7 @@ const styles = StyleSheet.create({
   scanTitle: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   /** Fills space between title and controls — gaps use layout.sectionGap (20) */
   viewfinderWrapper: {
@@ -459,19 +462,19 @@ const styles = StyleSheet.create({
   },
   viewfinderContainer: {
     flex: 1,
-    width: 354,
+    width: SCREEN_WIDTH - 40,
     maxWidth: '100%',
     minHeight: 260,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.08)',
+    borderColor: theme.cardBorder,
     borderRadius: 36,
     overflow: 'hidden',
-    shadowColor: '#000',
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.1,
     shadowRadius: 24,
     elevation: 8,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: theme.backgroundMuted,
   },
   viewfinderCamera: {
     flex: 1,
@@ -480,7 +483,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 40,
     height: 40,
-    borderColor: '#FFFFFF',
+    borderColor: theme.background,
   },
   topLeft: {
     top: 32,
@@ -516,9 +519,9 @@ const styles = StyleSheet.create({
   cameraControlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 32,
     width: SCREEN_WIDTH,
-    paddingHorizontal: layout.marginHorizontal,
     marginBottom: layout.sectionGap,
     flexShrink: 0,
   },
@@ -549,7 +552,7 @@ const styles = StyleSheet.create({
   },
   navBarReservation: {
     height: NAV_BAR_COLUMN_TAIL,
-    width: 354,
+    width: SCREEN_WIDTH - 40,
     alignSelf: 'center',
     borderRadius: 88,
     flexShrink: 0,
@@ -567,42 +570,42 @@ const styles = StyleSheet.create({
   permissionTitle: {
     fontSize: 22,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
+    color: theme.textPrimary,
     marginBottom: 4,
   },
   permissionSub: {
     fontSize: 14,
     fontFamily: fonts.regular,
-    color: colors.darkGrey,
+    color: theme.darkGrey,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: layout.marginBottom,
   },
   permissionBtn: {
     width: '100%',
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: 'center',
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
     marginBottom: 4,
   },
   permissionBtnSecondary: {
-    backgroundColor: colors.background,
+    backgroundColor: theme.background,
     borderWidth: 2,
-    borderColor: colors.cardBorder,
-    borderBottomColor: colors.darkGrey,
+    borderColor: theme.cardBorder,
+    borderBottomColor: theme.darkGrey,
   },
   permissionBtnText: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: colors.textOnPrimary,
+    color: theme.textOnPrimary,
   },
   permissionBtnTextSecondary: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
+    color: theme.textPrimary,
   },
 
   // ── Preview ────────────────────────────────────────────────────────────────
@@ -614,28 +617,22 @@ const styles = StyleSheet.create({
     width: 93,
     height: 93,
     borderRadius: 46.5,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.backgroundMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 10,
     elevation: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.05)',
-    borderBottomWidth: 4,
-    borderBottomColor: '#EBEBEB',
   },
   confirmCircle: {
     width: 93,
     height: 93,
     borderRadius: 46.5,
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
   },
 
   // ── Analyzing ──────────────────────────────────────────────────────────────
@@ -650,11 +647,11 @@ const styles = StyleSheet.create({
     width: 276,
     height: 350,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.06)',
-    backgroundColor: '#FAFAFA',
+    borderColor: theme.cardBorder,
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 36,
     overflow: 'hidden',
-    shadowColor: '#000',
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.1,
     shadowRadius: 24,
@@ -667,31 +664,29 @@ const styles = StyleSheet.create({
   analyzingText: {
     fontSize: 20,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   progressTrack: {
-    width: 320,
-    height: 18,
-    backgroundColor: '#F5F6F8',
-    borderRadius: 9,
+    width: 276,
+    height: 22,
+    backgroundColor: theme.backgroundMuted,
+    borderRadius: 11,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.4)',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: colors.primary,
-    borderRadius: 9,
+    backgroundColor: theme.primary,
+    borderRadius: 11,
   },
 
   // ── Results ────────────────────────────────────────────────────────────────
   resultsPage: {
     flex: 1,
-    backgroundColor: '#FFF',
+    backgroundColor: theme.background,
     alignItems: 'center',
   },
   resultsHeaderContainer: {
-    width: 354,
+    width: SCREEN_WIDTH - 40,
     height: 40,
     marginTop: layout.sectionGap,
     marginBottom: layout.sectionGap,
@@ -708,35 +703,35 @@ const styles = StyleSheet.create({
   },
   resultsBody: {
     alignItems: 'center',
-    width: 354,
+    width: SCREEN_WIDTH - 40,
   },
   resultsBackCircle: {
     width: 40,
     height: 40,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFF',
+    backgroundColor: theme.background,
   },
   resultsOverlayTitle: {
     fontSize: 22,
     fontFamily: fonts.bold,
-    color: colors.primary,
+    color: theme.primary,
   },
   resultsCenteredContent: {
     alignItems: 'center',
   },
   yourMatchesBox: {
-    width: 354,
+    width: SCREEN_WIDTH - 40,
     height: 478.8,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 36,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.08)',
-    shadowColor: '#000',
+    borderColor: theme.cardBorder,
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.1,
     shadowRadius: 24,
@@ -752,9 +747,9 @@ const styles = StyleSheet.create({
   matchedItemBox: {
     width: 316,
     height: MATCH_CARD_HEIGHT,
-    backgroundColor: '#FFF',
+    backgroundColor: theme.background,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: theme.primary,
     borderRadius: 42.99,
     alignItems: 'center',
     marginTop: -210, // Adjusted to match the screenshot overlap
@@ -762,7 +757,7 @@ const styles = StyleSheet.create({
     paddingTop: MATCH_CARD_PADDING_TOP,
     paddingHorizontal: layout.marginHorizontal,
     paddingBottom: MATCH_CARD_PADDING_BOTTOM,
-    shadowColor: '#000',
+    shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.1,
     shadowRadius: 20,
@@ -786,15 +781,15 @@ const styles = StyleSheet.create({
   },
   matchedItemThumbContainer: {
     width: 160,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 10.75,
     overflow: 'hidden',
   },
   matchedItemThumbTall: {
-    height: Math.round(MATCH_SLIDE_HEIGHT_SINGLE * 0.6),
+    height: Math.round(MATCH_SLIDE_HEIGHT_SINGLE * 0.72),
   },
   matchedItemThumbCompact: {
-    height: Math.round(MATCH_SLIDE_HEIGHT_CAROUSEL * 0.58),
+    height: Math.round(MATCH_SLIDE_HEIGHT_CAROUSEL * 0.70),
   },
   matchedItemCarousel: {
     width: MATCH_CAROUSEL_WIDTH,
@@ -807,7 +802,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontFamily: 'Roboto',
     fontWeight: '700',
-    color: colors.primary,
+    color: theme.primary,
     textAlign: 'center',
     lineHeight: 26,
     marginBottom: 6,
@@ -818,7 +813,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: 'Roboto',
     fontWeight: '500',
-    color: colors.primary,
+    color: theme.primary,
     opacity: 0.9,
     lineHeight: 22,
     textAlign: 'center',
@@ -850,34 +845,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.primary,
+    backgroundColor: theme.primary,
     borderRadius: 10, // Updated to 10px
     paddingVertical: 16,
     marginBottom: 12,
     borderBottomWidth: 4,
-    borderBottomColor: colors.primaryDark,
+    borderBottomColor: theme.primaryDark,
   },
   primaryBtnText: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: colors.textOnPrimary,
+    color: theme.textOnPrimary,
   },
   secondaryBtn: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.lightGrey,
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 10, // Updated to 10px
     paddingVertical: 16,
     borderWidth: 0, // Prefer borderBottom only
     borderBottomWidth: 4,
     borderColor: 'transparent',
-    borderBottomColor: '#CCCCCC', // lightGreyDark equivalent
+    borderBottomColor: theme.cardBorder, // lightGreyDark equivalent
   },
   secondaryBtnText: {
     fontSize: 16,
     fontFamily: fonts.bold,
-    color: colors.textPrimary,
+    color: theme.textPrimary,
   },
 });

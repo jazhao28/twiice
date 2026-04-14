@@ -8,7 +8,7 @@ export const fonts = {
 } as const;
 
 // Style guide — colors
-export const colors = {
+export const lightTheme = {
   primary: '#1C4FC4',
   primaryDark: '#153a94',
   accent1: '#5A85E7',
@@ -27,6 +27,29 @@ export const colors = {
   cardBorder: '#E4E4E4',
   overlay: 'rgba(255, 255, 255, 0.95)',
 };
+
+export const darkTheme = {
+  primary: '#A8C2FF', // Accent-Blue-2
+  primaryDark: '#5A85E7',
+  accent1: '#1C4FC4',
+  accent2: '#1C4FC4',
+  lightGrey: '#333333',
+  lightGreyDark: '#262626',
+  darkGrey: '#888888',
+  white: '#FFFFFF',
+  background: '#151515', // Dark Grey/Black background
+  backgroundMuted: '#1E1E1E',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#CCCCCC',
+  textOnPrimary: '#151515', // Ensuring button text reads dark against light blue
+  error: '#FF4C4C',
+  confirmation: '#28E012',
+  cardBorder: '#333333',
+  overlay: 'rgba(21, 21, 21, 0.95)',
+};
+
+// Fallback legacy export to prevent crashes during component conversions
+export const colors = lightTheme;
 
 // Style guide — spacing (px)
 export const layout = {
