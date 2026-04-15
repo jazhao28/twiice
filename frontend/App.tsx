@@ -237,8 +237,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingGif: {
-    width: 143,
-    height: 143,
+    width: 175,
+    height: 200,
+    resizeMode: 'contain' as const,
     marginBottom: 32,
   },
   loadingTextWrap: {

@@ -27,7 +27,7 @@ const CELL_SIZE = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (NUM_COLS - 1)) 
 
 const PAGE_SIZE = 30;
 
-const FILTER_CATS = ['All', 'Tops', 'Pants', 'Dresses', 'Outerwear', 'Shoes', 'Accessories', 'Activewear', 'Other'];
+const FILTER_CATS = ['All', 'Tops', 'Pants', 'Shorts', 'Dresses', 'Skirts', 'Jackets', 'Sweaters', 'Shoes', 'Accessories', 'Other'];
 
 interface ClosetProps {
   user: { email: string; name: string } | null;

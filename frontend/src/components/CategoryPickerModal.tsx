@@ -33,11 +33,13 @@ type IconDef =
 const CATEGORIES: { label: string; icon: IconDef }[] = [
   { label: 'Tops',        icon: { lib: 'mci', name: 'tshirt-crew-outline' } },
   { label: 'Pants',       icon: { lib: 'mci', name: 'underwear-outline' } },
+  { label: 'Shorts',      icon: { lib: 'mci', name: 'underwear-outline' } },
   { label: 'Dresses',     icon: { lib: 'fa6', name: 'person-dress' } },
-  { label: 'Outerwear',   icon: { lib: 'mci', name: 'account-tie-outline' } },
+  { label: 'Skirts',      icon: { lib: 'fa6', name: 'person-dress' } },
+  { label: 'Jackets',     icon: { lib: 'mci', name: 'account-tie-outline' } },
+  { label: 'Sweaters',    icon: { lib: 'mci', name: 'tshirt-crew-outline' } },
   { label: 'Shoes',       icon: { lib: 'mci', name: 'shoe-sneaker' } },
   { label: 'Accessories', icon: { lib: 'ion', name: 'bag-handle-outline' } },
-  { label: 'Activewear',  icon: { lib: 'ion', name: 'barbell-outline' } },
   { label: 'Other',       icon: { lib: 'ion', name: 'apps-outline' } },
 ];
 
