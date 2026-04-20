@@ -6,7 +6,6 @@ import { colors, fonts } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 
 interface SimilarItem {
-  filename: string;
   s3_key: string;
   url: string;
   score: number;

@@ -158,7 +158,7 @@ export default function ItemDetailModal({
   if (!localItem) return null;
 
   const tags = parseTags(localItem.category);
-  const dateAdded = formatDate(localItem.uploaded_at);
+  const dateAdded = formatDate(localItem.created_at);
 
   return (
     <Modal

@@ -36,7 +36,6 @@ interface ClosetProps {
 }
 
 interface SimilarItem {
-  filename: string;
   s3_key: string;
   url: string;
   score: number;
@@ -143,7 +142,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         .map(r => {
           const other = closetByKey[r.id];
           if (!other) return null;
-          return { filename: other.filename, s3_key: other.s3_key, url: other.url, score: r.score };
+          return { s3_key: other.s3_key, url: other.url, score: r.score };
         })
         .filter((x): x is SimilarItem => x !== null);
       similar.sort((a, b) => b.score - a.score);
@@ -242,11 +241,18 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     try {
       const token = accessToken || await getAccessToken();
       if (!token) { Alert.alert('Error', 'Not authenticated'); return; }
-      await uploadImage(addImage, token, true, addCategory.join(', ') || 'Other', addName || undefined, addDescription || undefined);
+      const res = await uploadImage(addImage, token, true, addCategory.join(', ') || 'Other', addName || undefined, addDescription || undefined);
       await loadCloset();
       setAddFlow('idle');
       setAddImage(null);
-      Alert.alert('Success', 'Item added to your closet!');
+      if (res.indexed === false) {
+        Alert.alert(
+          'Added with limited search',
+          "Your item was saved, but it couldn't be indexed for similarity search right now. It will still appear in your closet; matching may miss it until re-indexing succeeds.",
+        );
+      } else {
+        Alert.alert('Success', 'Item added to your closet!');
+      }
     } catch (error) {
       setUploadErrorMsg('Image Upload Failure');
     } finally {
@@ -396,7 +402,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
           <View style={styles.addPreviewControlsRow}>
             <TouchableOpacity style={styles.cancelCircle} onPress={cancelAdd} activeOpacity={1}>
-              <Ionicons name="close" size={48} color={theme.primary} />
+              <Ionicons name="close" size={48} color={theme.textOnPrimary} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.confirmCircle} onPress={confirmPreview} activeOpacity={1}>
               <Ionicons name="checkmark" size={48} color={theme.textOnPrimary} />
@@ -1025,7 +1031,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: layout.sectionGap,
+    marginBottom: 10,
     flexShrink: 0,
   },
   previewImage: {
@@ -1040,7 +1046,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     width: SCREEN_WIDTH,
     position: 'relative',
-    marginBottom: layout.sectionGap,
+    marginBottom: 10,
     flexShrink: 0,
   },
   addHeaderCloseBtn: {
@@ -1161,14 +1167,9 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     width: 93,
     height: 93,
     borderRadius: 46.5,
-    backgroundColor: theme.backgroundMuted,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: isDark ? 'transparent' : '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 8,
   },
   confirmCircle: {
     width: 93,

@@ -14,7 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
-import { getCloset, compareImages } from '../services/api';
+import { getCloset, compareImages, uploadImage } from '../services/api';
 import { fonts, layout, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 
@@ -36,7 +36,6 @@ interface HomeProps {
 }
 
 interface SimilarItem {
-  filename: string;
   s3_key: string;
   url: string;
   thumbnail_url?: string;
@@ -55,6 +54,8 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
   const [matchIndex, setMatchIndex] = useState(0);
+  const [savingToCloset, setSavingToCloset] = useState(false);
+  const [savedToCloset, setSavedToCloset] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
@@ -108,6 +109,8 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     setFlowState('comparing');
     setErrorMessage(null);
     setSimilarItems([]);
+    setSavedToCloset(false);
+    setSavingToCloset(false);
 
     try {
       const [closetResponse, compareResponse] = await Promise.all([
@@ -124,7 +127,6 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           const item = closetByKey[r.id];
           if (!item) return acc;
           acc.push({
-            filename: item.filename,
             s3_key: item.s3_key,
             url: item.url,
             thumbnail_url: item.thumbnail_url,
@@ -148,6 +150,29 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     setFlowState('idle');
     setErrorMessage(null);
     setSimilarItems([]);
+    setSavedToCloset(false);
+    setSavingToCloset(false);
+  };
+
+  const handleAddToCloset = async () => {
+    if (!selectedImage || savingToCloset || savedToCloset) return;
+    setSavingToCloset(true);
+    try {
+      const res = await uploadImage(selectedImage, accessToken, true, 'Clothing');
+      setSavedToCloset(true);
+      if (res.indexed === false) {
+        Alert.alert(
+          'Added with limited search',
+          "Your item was saved, but it couldn't be indexed for similarity search right now. You can edit its details in Closet.",
+        );
+      } else {
+        Alert.alert('Added to closet', 'You can edit its details in Closet.');
+      }
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to add to closet.');
+    } finally {
+      setSavingToCloset(false);
+    }
   };
 
   // ── Idle / Camera ────────────────────────────────────────────────────────
@@ -255,7 +280,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         {/* Item 3: Action Controls Row */}
         <View style={styles.previewControlsRow}>
           <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={1}>
-            <Ionicons name="close" size={48} color={theme.primary} />
+            <Ionicons name="close" size={48} color={theme.textOnPrimary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={1}>
             <Ionicons name="checkmark" size={48} color={theme.textOnPrimary} />
@@ -366,7 +391,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                               </View>
                               <View style={styles.matchedItemTextSpacer} />
                               <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
-                                {match.name || match.filename || 'Unnamed Item'}
+                                {match.name || 'Unnamed Item'}
                               </Text>
                               <Text style={styles.matchedItemScore}>{pct}% match</Text>
                             </View>
@@ -394,7 +419,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                     </View>
                     <View style={styles.matchedItemTextSpacer} />
                     <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
-                      {topThreeMatches[0].name || topThreeMatches[0].filename || 'Unnamed Item'}
+                      {topThreeMatches[0].name || 'Unnamed Item'}
                     </Text>
                     <Text style={styles.matchedItemScore}>
                       {Math.round(topThreeMatches[0].score * 100)}% match
@@ -413,6 +438,30 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
               </View>
             )}
           </View>
+        </View>
+
+        {/* Add to closet action */}
+        <View style={styles.addToClosetWrap}>
+          <TouchableOpacity
+            style={[
+              styles.addToClosetBtn,
+              (savedToCloset || savingToCloset) && styles.addToClosetBtnDisabled,
+            ]}
+            onPress={handleAddToCloset}
+            activeOpacity={1}
+            disabled={savedToCloset || savingToCloset}
+          >
+            {savedToCloset ? (
+              <>
+                <Ionicons name="checkmark" size={20} color={theme.textOnPrimary} style={{ marginRight: 8 }} />
+                <Text style={styles.addToClosetBtnText}>Added to Closet</Text>
+              </>
+            ) : (
+              <Text style={styles.addToClosetBtnText}>
+                {savingToCloset ? 'Adding...' : 'Add to Closet'}
+              </Text>
+            )}
+          </TouchableOpacity>
         </View>
 
         {/* Spacing for Nav Bar */}
@@ -443,7 +492,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: layout.sectionGap,
+    marginBottom: 10,
     flexShrink: 0,
   },
   scanTitle: {
@@ -617,14 +666,9 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     width: 93,
     height: 93,
     borderRadius: 46.5,
-    backgroundColor: theme.backgroundMuted,
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: isDark ? 'transparent' : '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
   },
   confirmCircle: {
     width: 93,
@@ -704,6 +748,30 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   resultsBody: {
     alignItems: 'center',
     width: SCREEN_WIDTH - 40,
+  },
+  addToClosetWrap: {
+    width: SCREEN_WIDTH - 40,
+    alignItems: 'center',
+    marginTop: layout.sectionGap,
+  },
+  addToClosetBtn: {
+    width: '100%',
+    backgroundColor: theme.primary,
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    borderBottomWidth: 4,
+    borderBottomColor: theme.primaryDark,
+  },
+  addToClosetBtnDisabled: {
+    opacity: 0.7,
+  },
+  addToClosetBtnText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
   },
   resultsBackCircle: {
     width: 40,

@@ -1,11 +1,46 @@
-// iOS Simulator can use localhost since it shares the host's network
-// For physical devices, you would need the local IP address
-const API_BASE_URL = 'http://localhost:8765';
+import Constants from 'expo-constants';
+
+/**
+ * Resolve the backend base URL. Priority:
+ *  1. EXPO_PUBLIC_API_URL (inlined by Expo at build time). Set this for
+ *     production/preview builds and when targeting a deployed backend.
+ *  2. In dev, derive `http://<metro-lan-ip>:8765` from Expo's host URI so
+ *     physical devices on the same network reach the backend automatically.
+ *  3. Last-resort fallback of `http://localhost:8765` (simulator only).
+ */
+const DEV_BACKEND_PORT = 8765;
+
+function resolveApiBaseUrl(): string {
+  const fromEnv = process.env.EXPO_PUBLIC_API_URL;
+  if (fromEnv) return fromEnv;
+
+  if (__DEV__) {
+    const hostUri =
+      Constants.expoConfig?.hostUri ??
+      (Constants as any).manifest2?.extra?.expoClient?.hostUri ??
+      (Constants as any).manifest?.debuggerHost;
+    const host = typeof hostUri === 'string' ? hostUri.split(':')[0] : undefined;
+    if (host) return `http://${host}:${DEV_BACKEND_PORT}`;
+
+    console.warn(
+      `[api] EXPO_PUBLIC_API_URL is not set and the Metro host could not be detected; falling back to http://localhost:${DEV_BACKEND_PORT}. Physical devices will not be able to reach the backend.`,
+    );
+  } else {
+    console.error(
+      '[api] EXPO_PUBLIC_API_URL is not set in a production build. Network requests will fail.',
+    );
+  }
+
+  return `http://localhost:${DEV_BACKEND_PORT}`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export interface UploadResponse {
   image_id: string;
   user_id: string;
   s3_key: string;
+  indexed?: boolean;
 }
 
 export interface ErrorResponse {
@@ -24,8 +59,7 @@ export interface CompareResponse {
 export interface ClosetItem {
   image_id?: string;
   s3_key: string;
-  filename: string;
-  uploaded_at: string;
+  created_at?: string;
   url: string;
   thumbnail_url?: string;
   category?: string;
@@ -35,7 +69,8 @@ export interface ClosetItem {
 
 export interface ClosetResponse {
   items: ClosetItem[];
-  count: number;
+  page?: number;
+  page_size?: number;
 }
 
 export const uploadImage = async (uri: string, accessToken: string, saveToCloset: boolean = true, category: string = 'Clothing', name?: string, description?: string): Promise<UploadResponse> => {
@@ -61,7 +96,6 @@ export const uploadImage = async (uri: string, accessToken: string, saveToCloset
       method: 'POST',
       body: formData,
       headers: {
-        'Content-Type': 'multipart/form-data',
         'Authorization': `Bearer ${accessToken}`,
       },
     });
@@ -202,7 +236,7 @@ export const compareImages = async (imageUri: string, accessToken: string, k: nu
     // @ts-ignore — React Native FormData accepts { uri, type, name }
     formData.append('file', { uri: imageUri, type: ext === 'png' ? 'image/png' : 'image/jpeg', name: filename });
     body = formData;
-    headers['Content-Type'] = 'multipart/form-data';
+    // Fetch sets the boundary automatically if Content-Type is omitted for FormData
   }
 
   const response = await fetch(`${API_BASE_URL}/compare?k=${k}`, {

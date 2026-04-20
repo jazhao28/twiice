@@ -1,5 +1,5 @@
 """
-Image routes: /upload, /compare, /list-files, /item/<id>, /closet, /delete
+Image routes: /upload, /compare, /item/<id>, /closet, /delete
 
 Every route is @require_auth.
 Every response is clean JSON on success or { "error": "..." } on failure.
@@ -59,16 +59,19 @@ def upload(current_user):
         if not s3_key:
             return jsonify({"error": "S3 upload failed"}), 500
 
+        indexed = True
         try:
             img_bytes = download_image(s3_key)
             add_to_index(user_id=user_id, s3_key=s3_key, image_bytes=img_bytes)
         except Exception as index_err:
             logger.warning("FAISS indexing failed for %s (non-fatal): %s", s3_key, index_err)
+            indexed = False
 
         return jsonify({
             "user_id": user_id,
             "image_id": image_id,
             "s3_key": s3_key,
+            "indexed": indexed,
         }), 201
 
     except Exception as e:
@@ -137,28 +140,6 @@ def compare(current_user):
     except Exception as e:
         logger.exception("Compare failed for user %s", user_id)
         return jsonify({"error": f"Compare failed: {str(e)}"}), 500
-
-
-# --------------------------------------------------------------------------
-# GET /list-files
-# --------------------------------------------------------------------------
-
-@image_bp.route("/list-files", methods=["GET"])
-@require_auth
-def list_files(current_user):
-    user_id = current_user["user_id"]
-
-    try:
-        from storage.aws_s3 import list_user_images
-        images = list_user_images(user_id)
-        return jsonify({
-            "user_id": user_id,
-            "images": images,
-        }), 200
-
-    except Exception as e:
-        logger.exception("List files failed for user %s", user_id)
-        return jsonify({"error": f"Failed to list files: {str(e)}"}), 500
 
 
 # --------------------------------------------------------------------------
