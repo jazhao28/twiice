@@ -1,11 +1,46 @@
-// iOS Simulator can use localhost since it shares the host's network
-// For physical devices, you would need the local IP address
-const API_BASE_URL = 'http://localhost:8765';
+import Constants from 'expo-constants';
+
+/**
+ * Resolve the backend base URL. Priority:
+ *  1. EXPO_PUBLIC_API_URL (inlined by Expo at build time). Set this for
+ *     production/preview builds and when targeting a deployed backend.
+ *  2. In dev, derive `http://<metro-lan-ip>:8765` from Expo's host URI so
+ *     physical devices on the same network reach the backend automatically.
+ *  3. Last-resort fallback of `http://localhost:8765` (simulator only).
+ */
+const DEV_BACKEND_PORT = 8765;
+
+function resolveApiBaseUrl(): string {
+  const fromEnv = process.env.EXPO_PUBLIC_API_URL;
+  if (fromEnv) return fromEnv;
+
+  if (__DEV__) {
+    const hostUri =
+      Constants.expoConfig?.hostUri ??
+      (Constants as any).manifest2?.extra?.expoClient?.hostUri ??
+      (Constants as any).manifest?.debuggerHost;
+    const host = typeof hostUri === 'string' ? hostUri.split(':')[0] : undefined;
+    if (host) return `http://${host}:${DEV_BACKEND_PORT}`;
+
+    console.warn(
+      `[api] EXPO_PUBLIC_API_URL is not set and the Metro host could not be detected; falling back to http://localhost:${DEV_BACKEND_PORT}. Physical devices will not be able to reach the backend.`,
+    );
+  } else {
+    console.error(
+      '[api] EXPO_PUBLIC_API_URL is not set in a production build. Network requests will fail.',
+    );
+  }
+
+  return `http://localhost:${DEV_BACKEND_PORT}`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export interface UploadResponse {
   image_id: string;
   user_id: string;
   s3_key: string;
+  indexed?: boolean;
 }
 
 export interface ErrorResponse {
@@ -22,31 +57,29 @@ export interface CompareResponse {
 }
 
 export interface ClosetItem {
+  image_id?: string;
   s3_key: string;
-  filename: string;
-  uploaded_at: string;
+  created_at?: string;
   url: string;
   thumbnail_url?: string;
   category?: string;
   name?: string;
+  description?: string;
 }
 
 export interface ClosetResponse {
   items: ClosetItem[];
-  count: number;
+  page?: number;
+  page_size?: number;
 }
 
-export const uploadImage = async (uri: string, accessToken: string, saveToCloset: boolean = true, category: string = 'Clothing', name?: string): Promise<UploadResponse> => {
+export const uploadImage = async (uri: string, accessToken: string, saveToCloset: boolean = true, category: string = 'Clothing', name?: string, description?: string): Promise<UploadResponse> => {
   const formData = new FormData();
 
-  // Extract filename from URI
   const filename = uri.split('/').pop() || 'image.jpg';
-
-  // Determine MIME type from extension
   const extension = filename.split('.').pop()?.toLowerCase();
   const mimeType = extension === 'png' ? 'image/png' : 'image/jpeg';
 
-  // Create file object for React Native FormData
   // @ts-ignore - React Native's FormData accepts this format
   formData.append('file', {
     uri,
@@ -56,13 +89,13 @@ export const uploadImage = async (uri: string, accessToken: string, saveToCloset
   formData.append('save_to_closet', saveToCloset ? 'true' : 'false');
   formData.append('category', category);
   if (name) formData.append('name', name);
+  if (description) formData.append('description', description);
 
   try {
     const response = await fetch(`${API_BASE_URL}/upload`, {
       method: 'POST',
       body: formData,
       headers: {
-        'Content-Type': 'multipart/form-data',
         'Authorization': `Bearer ${accessToken}`,
       },
     });
@@ -116,14 +149,15 @@ export const getCloset = async (accessToken: string): Promise<ClosetResponse> =>
 export interface UpdateClosetItemPayload {
   name?: string | null;
   category?: string;
+  description?: string | null;
 }
 
 export const updateClosetItem = async (
-  s3Key: string,
+  imageId: string,
   payload: UpdateClosetItemPayload,
   accessToken: string,
 ): Promise<void> => {
-  const response = await fetch(`${API_BASE_URL}/closet/${encodeURIComponent(s3Key)}`, {
+  const response = await fetch(`${API_BASE_URL}/item/${encodeURIComponent(imageId)}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -141,11 +175,13 @@ export const updateClosetItem = async (
 };
 
 export const deleteClosetItem = async (s3Key: string, accessToken: string): Promise<void> => {
-  const response = await fetch(`${API_BASE_URL}/closet/${encodeURIComponent(s3Key)}`, {
+  const response = await fetch(`${API_BASE_URL}/delete`, {
     method: 'DELETE',
     headers: {
+      'Content-Type': 'application/json',
       'Authorization': `Bearer ${accessToken}`,
     },
+    body: JSON.stringify({ s3_key: s3Key }),
   });
 
   if (!response.ok) {
@@ -200,7 +236,7 @@ export const compareImages = async (imageUri: string, accessToken: string, k: nu
     // @ts-ignore — React Native FormData accepts { uri, type, name }
     formData.append('file', { uri: imageUri, type: ext === 'png' ? 'image/png' : 'image/jpeg', name: filename });
     body = formData;
-    headers['Content-Type'] = 'multipart/form-data';
+    // Fetch sets the boundary automatically if Content-Type is omitted for FormData
   }
 
   const response = await fetch(`${API_BASE_URL}/compare?k=${k}`, {

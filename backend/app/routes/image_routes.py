@@ -1,5 +1,5 @@
 """
-Image routes: /upload, /compare, /list-files, /item/<id>, /closet, /delete
+Image routes: /upload, /compare, /item/<id>, /closet, /delete
 
 Every route is @require_auth.
 Every response is clean JSON on success or { "error": "..." } on failure.
@@ -13,8 +13,8 @@ import logging
 import uuid
 import os
 
-from ..utils.helpers import allowed_file
-from ..utils.auth import require_auth
+from app.utils.helpers import allowed_file
+from app.utils.auth import require_auth
 
 logger = logging.getLogger(__name__)
 
@@ -51,25 +51,27 @@ def upload(current_user):
     description = request.form.get('description') or None
 
     try:
-        from backend.storage.aws_s3 import upload_image, download_image
-        from backend.pipeline.process_image import add_to_index
+        from storage.aws_s3 import upload_image, download_image
+        from pipeline.process_image import add_to_index
         
         image_id = uuid.uuid4().hex
         s3_key = upload_image(file, user_id, image_id, save_to_closet=save_to_closet, category=category, name=name, description=description)
-        
         if not s3_key:
             return jsonify({"error": "S3 upload failed"}), 500
 
+        indexed = True
         try:
             img_bytes = download_image(s3_key)
             add_to_index(user_id=user_id, s3_key=s3_key, image_bytes=img_bytes)
         except Exception as index_err:
             logger.warning("FAISS indexing failed for %s (non-fatal): %s", s3_key, index_err)
+            indexed = False
 
         return jsonify({
             "user_id": user_id,
             "image_id": image_id,
             "s3_key": s3_key,
+            "indexed": indexed,
         }), 201
 
     except Exception as e:
@@ -129,7 +131,7 @@ def compare(current_user):
         return jsonify({"error": "Empty image"}), 400
 
     try:
-        from backend.pipeline.process_image import process_image
+        from pipeline.process_image import process_image
         out = process_image(user_id=user_id, image_bytes=img_bytes, k=k)
         return jsonify({"results": out.get("results", [])}), 200
 
@@ -138,28 +140,6 @@ def compare(current_user):
     except Exception as e:
         logger.exception("Compare failed for user %s", user_id)
         return jsonify({"error": f"Compare failed: {str(e)}"}), 500
-
-
-# --------------------------------------------------------------------------
-# GET /list-files
-# --------------------------------------------------------------------------
-
-@image_bp.route("/list-files", methods=["GET"])
-@require_auth
-def list_files(current_user):
-    user_id = current_user["user_id"]
-
-    try:
-        from backend.storage.aws_s3 import list_user_images
-        images = list_user_images(user_id)
-        return jsonify({
-            "user_id": user_id,
-            "images": images,
-        }), 200
-
-    except Exception as e:
-        logger.exception("List files failed for user %s", user_id)
-        return jsonify({"error": f"Failed to list files: {str(e)}"}), 500
 
 
 # --------------------------------------------------------------------------
@@ -183,9 +163,9 @@ def delete(current_user):
         return jsonify({"error": "Missing image_id or s3_key"}), 400
 
     try:
-        from backend.pipeline.process_image import remove_from_index
-        from backend.storage.aws_s3 import delete_image
-        from backend.database.supabase_client import supabase
+        from pipeline.process_image import remove_from_index
+        from storage.aws_s3 import delete_image
+        from database.supabase_client import supabase
 
         if image_id:
             res = supabase.table("closet_items") \
@@ -238,7 +218,7 @@ def update_item(current_user, image_id):
         return jsonify({"error": "No update data provided"}), 400
 
     try:
-        from backend.database.supabase_client import supabase
+        from database.supabase_client import supabase
         
         response = supabase.table("closet_items") \
             .update(data) \
@@ -274,7 +254,7 @@ def list_closet_paginated(current_user):
         if page < 1 or page_size < 1:
             return jsonify({"error": "page and page_size must be >= 1"}), 400
             
-        from backend.storage.aws_s3 import list_user_images
+        from storage.aws_s3 import list_user_images
         items = list_user_images(user_id, page=page, page_size=page_size)
 
         return jsonify({

@@ -8,31 +8,32 @@ import {
   Image,
 } from 'react-native';
 import { useAppleAuth } from '../hooks/useAppleAuth';
+import { colors, fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
+
+const BUTTON_WIDTH = 354;
 
 interface AppleSignInButtonProps {
-  /** Called when identity token is successfully obtained */
   onSuccess?: (identityToken: string, userInfo: any) => void;
-  /** Called when sign-in fails */
   onError?: (error: string) => void;
-  /** Custom button text */
   text?: string;
 }
 
 export function AppleSignInButton({
   onSuccess,
   onError,
-  text = 'Continue with Apple',
+  text = 'Log in with Apple',
 }: AppleSignInButtonProps) {
   const { promptAsync, identityToken, userInfo, loading, error, state, reset, isAvailable } = useAppleAuth();
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
 
-  // Handle successful authentication
   useEffect(() => {
     if (state === 'success' && identityToken) {
       onSuccess?.(identityToken, userInfo);
     }
   }, [state, identityToken, userInfo, onSuccess]);
 
-  // Handle errors
   useEffect(() => {
     if (state === 'error' && error) {
       onError?.(error);
@@ -40,11 +41,10 @@ export function AppleSignInButton({
   }, [state, error, onError]);
 
   const handlePress = async () => {
-    reset(); // Clear any previous state
+    reset();
     await promptAsync();
   };
 
-  // Don't render if Apple Sign In is not available
   if (!isAvailable) {
     return null;
   }
@@ -54,14 +54,14 @@ export function AppleSignInButton({
       style={[styles.button, loading && styles.buttonDisabled]}
       onPress={handlePress}
       disabled={loading}
-      activeOpacity={0.8}
+      activeOpacity={1}
     >
       {loading ? (
-        <ActivityIndicator size="small" color="#fff" />
+        <ActivityIndicator size="small" color={theme.textOnPrimary} />
       ) : (
         <View style={styles.content}>
-          <Image 
-            source={require('../../assets/apple.png')} 
+          <Image
+            source={require('../../assets/apple.png')}
             style={styles.appleIcon}
             resizeMode="contain"
           />
@@ -72,33 +72,39 @@ export function AppleSignInButton({
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   button: {
-    backgroundColor: '#000',
+    width: BUTTON_WIDTH,
+    minHeight: 56,
+    backgroundColor: theme.primary,
+    borderRadius: 10,
     paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    flexDirection: 'row',
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 52,
+    gap: 10,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.primaryDark,
   },
   buttonDisabled: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
   },
   appleIcon: {
-    width: 24,
-    height: 24,
-    marginRight: 12,
+    width: 20,
+    height: 20,
+    tintColor: theme.textOnPrimary,
   },
   text: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: fonts.medium,
+    color: theme.textOnPrimary,
+    includeFontPadding: false,
   },
 });
 

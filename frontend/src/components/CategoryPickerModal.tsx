@@ -17,9 +17,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FontAwesome6 } from '@expo/vector-icons';
+import { colors, fonts, layout } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH  = (SCREEN_WIDTH - 48 - 12) / 2;  // 24px side padding, 12px gap
+const CARD_WIDTH =
+  (SCREEN_WIDTH - layout.marginHorizontal * 2 - layout.gridGap) / 2;
 const CARD_HEIGHT = 104;
 
 type IconDef =
@@ -30,11 +33,13 @@ type IconDef =
 const CATEGORIES: { label: string; icon: IconDef }[] = [
   { label: 'Tops',        icon: { lib: 'mci', name: 'tshirt-crew-outline' } },
   { label: 'Pants',       icon: { lib: 'mci', name: 'underwear-outline' } },
+  { label: 'Shorts',      icon: { lib: 'mci', name: 'underwear-outline' } },
   { label: 'Dresses',     icon: { lib: 'fa6', name: 'person-dress' } },
-  { label: 'Outerwear',   icon: { lib: 'mci', name: 'account-tie-outline' } },
+  { label: 'Skirts',      icon: { lib: 'fa6', name: 'person-dress' } },
+  { label: 'Jackets',     icon: { lib: 'mci', name: 'account-tie-outline' } },
+  { label: 'Sweaters',    icon: { lib: 'mci', name: 'tshirt-crew-outline' } },
   { label: 'Shoes',       icon: { lib: 'mci', name: 'shoe-sneaker' } },
   { label: 'Accessories', icon: { lib: 'ion', name: 'bag-handle-outline' } },
-  { label: 'Activewear',  icon: { lib: 'ion', name: 'barbell-outline' } },
   { label: 'Other',       icon: { lib: 'ion', name: 'apps-outline' } },
 ];
 
@@ -52,7 +57,7 @@ interface CategoryPickerModalProps {
   visible: boolean;
   imageUri: string | null;
   uploading: boolean;
-  onConfirm: (category: string, name?: string) => void;
+  onConfirm: (category: string, name?: string, description?: string) => void;
   onCancel: () => void;
 }
 
@@ -63,10 +68,14 @@ export default function CategoryPickerModal({
   onConfirm,
   onCancel,
 }: CategoryPickerModalProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [itemName, setItemName] = useState('');
+  const [itemDescription, setItemDescription] = useState('');
   const inputRef = useRef<TextInput>(null);
+  const descriptionRef = useRef<TextInput>(null);
 
   const handleCategoryNext = () => {
     if (!selected) return;
@@ -76,23 +85,25 @@ export default function CategoryPickerModal({
 
   const handleSave = () => {
     if (!selected) return;
-    onConfirm(selected, itemName.trim() || undefined);
+    onConfirm(selected, itemName.trim() || undefined, itemDescription.trim() || undefined);
   };
 
   const handleSkip = () => {
     if (!selected) return;
-    onConfirm(selected, undefined);
+    onConfirm(selected, undefined, undefined);
   };
 
   const handleBack = () => {
     setStep(1);
     setItemName('');
+    setItemDescription('');
   };
 
   const handleCancel = () => {
     setSelected(null);
     setStep(1);
     setItemName('');
+    setItemDescription('');
     onCancel();
   };
 
@@ -107,9 +118,9 @@ export default function CategoryPickerModal({
         style={styles.root}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* Image banner — fills top, fixed height */}
+        {/* Image banner — show full image */}
         {imageUri ? (
-          <Image source={{ uri: imageUri }} style={styles.banner} resizeMode="cover" />
+          <Image source={{ uri: imageUri }} style={styles.banner} resizeMode="contain" />
         ) : (
           <View style={[styles.banner, styles.bannerPlaceholder]} />
         )}
@@ -134,7 +145,7 @@ export default function CategoryPickerModal({
                     disabled={uploading}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="close" size={18} color="#6b7280" />
+                    <Ionicons name="close" size={18} color={theme.darkGrey} />
                   </TouchableOpacity>
                 </View>
 
@@ -150,11 +161,11 @@ export default function CategoryPickerModal({
                         disabled={uploading}
                       >
                         <View style={[styles.check, active && styles.checkVisible]}>
-                          <Ionicons name="checkmark" size={10} color="#fff" />
+                          <Ionicons name="checkmark" size={10} color={theme.textOnPrimary} />
                         </View>
                         <CategoryIcon
                           icon={cat.icon}
-                          color={active ? '#10b981' : '#9ca3af'}
+                          color={active ? theme.primary : theme.darkGrey}
                         />
                         <Text style={[styles.cardLabel, active && styles.cardLabelActive]}>
                           {cat.label}
@@ -181,7 +192,11 @@ export default function CategoryPickerModal({
           ) : (
             /* ── Step 2: Name the item ── */
             <>
-              <View style={styles.scroll}>
+              <ScrollView
+                contentContainerStyle={styles.scroll}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
                 <View style={styles.headerRow}>
                   <TouchableOpacity
                     onPress={handleBack}
@@ -190,7 +205,7 @@ export default function CategoryPickerModal({
                     disabled={uploading}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="chevron-back" size={18} color="#6b7280" />
+                    <Ionicons name="chevron-back" size={18} color={theme.darkGrey} />
                   </TouchableOpacity>
                   <View style={[styles.headerText, { paddingRight: 0, paddingLeft: 12 }]}>
                     <Text style={styles.heading}>Name this item</Text>
@@ -203,7 +218,7 @@ export default function CategoryPickerModal({
                     disabled={uploading}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="close" size={18} color="#6b7280" />
+                    <Ionicons name="close" size={18} color={theme.darkGrey} />
                   </TouchableOpacity>
                 </View>
 
@@ -217,15 +232,33 @@ export default function CategoryPickerModal({
                   ref={inputRef}
                   style={styles.nameInput}
                   placeholder="e.g. Blue linen shirt"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={theme.darkGrey}
                   value={itemName}
                   onChangeText={setItemName}
                   maxLength={60}
-                  returnKeyType="done"
-                  onSubmitEditing={handleSave}
+                  returnKeyType="next"
+                  onSubmitEditing={() => descriptionRef.current?.focus()}
                   editable={!uploading}
                 />
-              </View>
+
+                {/* Description input */}
+                <Text style={styles.descLabel}>Description</Text>
+                <TextInput
+                  ref={descriptionRef}
+                  style={[styles.nameInput, styles.descInput]}
+                  placeholder="e.g. Slightly oversized fit, great for layering"
+                  placeholderTextColor={theme.darkGrey}
+                  value={itemDescription}
+                  onChangeText={setItemDescription}
+                  maxLength={200}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSave}
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                  editable={!uploading}
+                />
+              </ScrollView>
 
               <View style={styles.footer}>
                 <TouchableOpacity
@@ -235,7 +268,7 @@ export default function CategoryPickerModal({
                   disabled={uploading}
                 >
                   {uploading ? (
-                    <ActivityIndicator color="#fff" size="small" />
+                    <ActivityIndicator color={theme.textOnPrimary} size="small" />
                   ) : (
                     <Text style={styles.addBtnText}>Add to Closet</Text>
                   )}
@@ -258,25 +291,26 @@ export default function CategoryPickerModal({
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: theme.background,
   },
   banner: {
     width: SCREEN_WIDTH,
-    height: 220,
+    height: 260,
+    backgroundColor: theme.textPrimary,
   },
   bannerPlaceholder: {
-    backgroundColor: '#e5e7eb',
+    backgroundColor: theme.backgroundMuted,
   },
   sheet: {
     flex: 1,
   },
   scroll: {
-    paddingHorizontal: 24,
+    paddingHorizontal: layout.marginHorizontal,
     paddingTop: 22,
-    paddingBottom: 12,
+    paddingBottom: layout.marginBottom,
   },
   headerRow: {
     flexDirection: 'row',
@@ -290,20 +324,20 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: theme.textPrimary,
     marginBottom: 3,
   },
   sub: {
-    fontSize: 13,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#9ca3af',
+    fontSize: 12,
+    fontFamily: fonts.regular,
+    color: theme.darkGrey,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: theme.backgroundMuted,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
@@ -311,22 +345,22 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: layout.gridGap,
   },
   card: {
     width: CARD_WIDTH,
     height: CARD_HEIGHT,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#e5e7eb',
-    backgroundColor: '#f9fafb',
+    borderColor: theme.cardBorder,
+    backgroundColor: theme.backgroundMuted,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   cardActive: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#10b981',
+    backgroundColor: theme.primary,
+    borderColor: theme.primary,
   },
   check: {
     position: 'absolute',
@@ -335,7 +369,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#10b981',
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
     opacity: 0,
@@ -344,46 +378,46 @@ const styles = StyleSheet.create({
     opacity: 1,
   },
   cardLabel: {
-    fontSize: 13,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#6b7280',
+    fontSize: 12,
+    fontFamily: fonts.bold,
+    color: theme.darkGrey,
     marginTop: 8,
     textAlign: 'center',
   },
   cardLabelActive: {
-    color: '#10b981',
+    color: theme.primary,
   },
   footer: {
-    paddingHorizontal: 24,
+    paddingHorizontal: layout.marginHorizontal,
     paddingBottom: 24,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#f3f4f6',
+    borderTopColor: theme.backgroundMuted,
   },
   addBtn: {
-    backgroundColor: '#10b981',
+    backgroundColor: theme.primary,
     borderRadius: 16,
     paddingVertical: 18,
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 4,
-    borderBottomColor: '#059669',
+    borderBottomColor: theme.primaryDark,
   },
   addBtnDisabled: {
-    backgroundColor: '#d1d5db',
-    borderBottomColor: '#9ca3af',
+    backgroundColor: theme.darkGrey,
+    borderBottomColor: theme.textPrimary,
   },
   addBtnText: {
     fontSize: 16,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#fff',
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
     letterSpacing: 0.2,
   },
   categoryBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#f0fdf4',
+    backgroundColor: theme.primary,
     borderWidth: 1,
-    borderColor: '#10b981',
+    borderColor: theme.primary,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 5,
@@ -391,19 +425,19 @@ const styles = StyleSheet.create({
   },
   categoryBadgeText: {
     fontSize: 13,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#10b981',
+    fontFamily: fonts.bold,
+    color: theme.primary,
   },
   nameInput: {
     borderWidth: 1.5,
-    borderColor: '#e5e7eb',
+    borderColor: theme.cardBorder,
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 16,
     fontSize: 16,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#111827',
-    backgroundColor: '#f9fafb',
+    fontFamily: fonts.regular,
+    color: theme.textPrimary,
+    backgroundColor: theme.backgroundMuted,
   },
   skipBtn: {
     alignItems: 'center',
@@ -411,7 +445,18 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontSize: 14,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#9ca3af',
+    fontFamily: fonts.regular,
+    color: theme.darkGrey,
+  },
+  descLabel: {
+    fontSize: 13,
+    fontFamily: fonts.bold,
+    color: theme.darkGrey,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  descInput: {
+    height: 90,
+    paddingTop: 14,
   },
 });

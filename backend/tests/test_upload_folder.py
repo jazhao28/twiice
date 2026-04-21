@@ -41,9 +41,9 @@ def get_image():
 
 def print_bucket_state(user_label, headers):
     """Helper to snapshot current state for a user"""
-    resp = requests.get(f"{BASE_URL}/list-files", headers=headers)
+    resp = requests.get(f"{BASE_URL}/closet", params={"page": 1, "page_size": 100}, headers=headers)
     if resp.status_code == 200:
-        count = len(resp.json().get("images", []))
+        count = len(resp.json().get("items", []))
         print(f"🔍 [SNAPSHOT] {user_label} currently sees: {count} images.")
         return count
     else:

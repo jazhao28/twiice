@@ -8,7 +8,7 @@ from botocore.exceptions import ClientError
 from pathlib import Path
 from dotenv import load_dotenv
 
-from ..database.supabase_client import supabase  
+from database.supabase_client import supabase  
 
 load_dotenv(Path(__file__).parent.parent / '.env')
 
@@ -118,7 +118,9 @@ def list_user_images(user_id, page=1, page_size=20):
         
         for item in items:
             item['url'] = get_presigned_url(item['s3_key'])
-            item['thumb_url'] = get_presigned_url(item['thumbnail_key'])
+            thumb = get_presigned_url(item['thumbnail_key'])
+            item['thumb_url'] = thumb
+            item['thumbnail_url'] = thumb
             
         return items
     except Exception as e:

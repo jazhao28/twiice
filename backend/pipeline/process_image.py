@@ -4,12 +4,12 @@ import json
 import logging
 from typing import Any, Dict, List
 
-from backend.app.services.similarity_service import (
+from app.services.similarity_service import (
     find_similar_items,
     add_item_embedding,
     remove_from_ann_index,
 )
-from backend.app.services.embedding_store import (
+from app.services.embedding_store import (
     save_image_embedding,
     delete_image_embedding,
 )

@@ -1,6 +1,7 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet } from 'react-native';
-import { colors, spacing } from '../theme';
+import { colors, fonts, borderRadius, layout } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface ButtonProps {
   title: string;
@@ -10,49 +11,58 @@ interface ButtonProps {
 }
 
 export default function Button({ title, onPress, variant = 'primary', disabled = false }: ButtonProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   return (
     <TouchableOpacity
       style={[
         styles.button,
         variant === 'primary' ? styles.primary : styles.secondary,
-        disabled && styles.disabled
+        disabled && styles.disabled,
       ]}
       onPress={onPress}
-      activeOpacity={0.85}
+      activeOpacity={1}
       disabled={disabled}
     >
-      <Text style={styles.text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
+      <Text
+        style={[styles.text, variant === 'secondary' && styles.textSecondary]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
+        {title}
+      </Text>
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   button: {
-    paddingVertical: 22,
-    paddingHorizontal: 24,
-    borderRadius: 16,
+    paddingVertical: 16,
+    paddingHorizontal: layout.marginHorizontal,
+    borderRadius: 10, // Updated to 10px
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 6,
+    minHeight: 52,
+    borderBottomWidth: 4, // Added tactile depth
   },
   primary: {
-    backgroundColor: colors.primary,
-    borderBottomColor: colors.primaryDark,
+    backgroundColor: theme.primary,
+    borderBottomColor: theme.primaryDark,
   },
   secondary: {
-    backgroundColor: colors.card,
-    borderBottomColor: '#d1d5db',
+    backgroundColor: theme.backgroundMuted,
+    borderBottomColor: theme.cardBorder,
   },
   disabled: {
     opacity: 0.5,
   },
   text: {
-    fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: colors.white,
-    letterSpacing: 1,
+    fontSize: 14,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
+  },
+  textSecondary: {
+    color: theme.primary,
   },
 });
-
-
-

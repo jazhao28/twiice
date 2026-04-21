@@ -1,9 +1,34 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, Alert, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  Alert,
+  StyleSheet,
+  Animated,
+  Dimensions,
+  ScrollView,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import Button from '../components/Button';
-import { getCloset, compareImages } from '../services/api';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Ionicons } from '@expo/vector-icons';
+import { getCloset, compareImages, uploadImage } from '../services/api';
+import { fonts, layout, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
+import { useTheme } from '../context/ThemeContext';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const MATCH_CAROUSEL_WIDTH = 268;
+/** Match card total height (design spec — do not grow) */
+const MATCH_CARD_HEIGHT = 357.5;
+const MATCH_CARD_PADDING_TOP = layout.sectionGap;
+const MATCH_CARD_PADDING_BOTTOM = layout.marginBottom + 4;
+/** Space reserved under carousel for pagination dots */
+const MATCH_DOTS_AREA = 28;
+const MATCH_SLIDE_HEIGHT_SINGLE =
+  MATCH_CARD_HEIGHT - MATCH_CARD_PADDING_TOP - MATCH_CARD_PADDING_BOTTOM;
+const MATCH_SLIDE_HEIGHT_CAROUSEL = MATCH_SLIDE_HEIGHT_SINGLE - MATCH_DOTS_AREA;
 
 interface HomeProps {
   onGoToCloset: () => void;
@@ -11,72 +36,86 @@ interface HomeProps {
 }
 
 interface SimilarItem {
-  filename: string;
   s3_key: string;
   url: string;
+  thumbnail_url?: string;
+  name?: string;
   score: number;
 }
 
-type FlowState = 'idle' | 'comparing' | 'results' | 'error';
+type FlowState = 'idle' | 'preview' | 'comparing' | 'results' | 'error';
 
 export default function Home({ onGoToCloset, accessToken }: HomeProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
+  const insets = useSafeAreaInsets();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [flowState, setFlowState] = useState<FlowState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
+  const [matchIndex, setMatchIndex] = useState(0);
+  const [savingToCloset, setSavingToCloset] = useState(false);
+  const [savedToCloset, setSavedToCloset] = useState(false);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
 
-  const pickImage = async () => {
-    Alert.alert(
-      'Choose Image Source',
-      'How would you like to add your item?',
-      [
-        { text: 'Take Photo', onPress: launchCamera },
-        { text: 'Choose from Library', onPress: launchLibrary },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-      { cancelable: true }
-    );
-  };
+  const progressAnim = useRef(new Animated.Value(0)).current;
 
-  const launchCamera = async () => {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Permission Required', 'Camera access is needed to take photos');
-      return;
+  useEffect(() => {
+    if (flowState === 'comparing') {
+      progressAnim.setValue(0);
+      Animated.timing(progressAnim, {
+        toValue: 0.8,
+        duration: 4000,
+        useNativeDriver: false,
+      }).start();
     }
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true, aspect: [1, 1], quality: 1.0,
-    });
-    if (!result.canceled && result.assets?.[0]) {
-      handleImageSelected(result.assets[0].uri);
-    }
-  };
+  }, [flowState, progressAnim]);
 
-  const launchLibrary = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+  useEffect(() => {
+    setMatchIndex(0);
+  }, [flowState, similarItems.length]);
+
+  const pickFromLibrary = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
       Alert.alert('Permission Required', 'Camera roll access is needed');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1.0,
+      mediaTypes: ['images'], allowsEditing: true, quality: 1.0,
     });
     if (!result.canceled && result.assets?.[0]) {
-      handleImageSelected(result.assets[0].uri);
+      setSelectedImage(result.assets[0].uri);
+      setFlowState('preview');
     }
   };
 
-  const handleImageSelected = async (imageUri: string) => {
-    setSelectedImage(imageUri);
+  const takePicture = async () => {
+    if (!cameraRef.current) return;
+    try {
+      const photo = await cameraRef.current.takePictureAsync({ quality: 1.0 });
+      if (photo?.uri) {
+        setSelectedImage(photo.uri);
+        setFlowState('preview');
+      }
+    } catch {
+      Alert.alert('Error', 'Failed to take picture. Please try again.');
+    }
+  };
+
+  const confirmCompare = async () => {
+    if (!selectedImage) return;
+    setFlowState('comparing');
     setErrorMessage(null);
     setSimilarItems([]);
-    setFlowState('comparing');
+    setSavedToCloset(false);
+    setSavingToCloset(false);
 
     try {
-      // Fetch closet metadata (for URLs / filenames) and run ANN compare in parallel
       const [closetResponse, compareResponse] = await Promise.all([
         getCloset(accessToken),
-        compareImages(imageUri, accessToken, 10),
+        compareImages(selectedImage, accessToken, 10),
       ]);
 
       const closetItems = closetResponse.items || [];
@@ -84,12 +123,18 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
       const similar: SimilarItem[] = compareResponse.results
         .filter(r => r.score >= 0.7)
-        .map(r => {
+        .reduce<SimilarItem[]>((acc, r) => {
           const item = closetByKey[r.id];
-          if (!item) return null;
-          return { filename: item.filename, s3_key: item.s3_key, url: item.url, score: r.score };
-        })
-        .filter((x): x is SimilarItem => x !== null);
+          if (!item) return acc;
+          acc.push({
+            s3_key: item.s3_key,
+            url: item.url,
+            thumbnail_url: item.thumbnail_url,
+            name: item.name,
+            score: r.score,
+          });
+          return acc;
+        }, []);
 
       similar.sort((a, b) => b.score - a.score);
       setSimilarItems(similar);
@@ -97,7 +142,6 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Compare failed');
       setFlowState('error');
-      Alert.alert('Compare Failed', error instanceof Error ? error.message : 'Please try again');
     }
   };
 
@@ -106,204 +150,797 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     setFlowState('idle');
     setErrorMessage(null);
     setSimilarItems([]);
+    setSavedToCloset(false);
+    setSavingToCloset(false);
   };
 
-  const getSimilarityLabel = (score: number): { label: string; color: string } => {
-    if (score >= 0.95) return { label: 'Nearly Identical', color: '#ef4444' };
-    if (score >= 0.90) return { label: 'Very Similar',     color: '#f97316' };
-    if (score >= 0.85) return { label: 'Similar',          color: '#f59e0b' };
-    if (score >= 0.75) return { label: 'Somewhat Similar', color: '#eab308' };
-    return                     { label: 'Slightly Similar', color: '#84cc16' };
+  const handleAddToCloset = async () => {
+    if (!selectedImage || savingToCloset || savedToCloset) return;
+    setSavingToCloset(true);
+    try {
+      const res = await uploadImage(selectedImage, accessToken, true, 'Clothing');
+      setSavedToCloset(true);
+      if (res.indexed === false) {
+        Alert.alert(
+          'Added with limited search',
+          "Your item was saved, but it couldn't be indexed for similarity search right now. You can edit its details in Closet.",
+        );
+      } else {
+        Alert.alert('Added to closet', 'You can edit its details in Closet.');
+      }
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to add to closet.');
+    } finally {
+      setSavingToCloset(false);
+    }
   };
 
-  if (flowState === 'comparing' && selectedImage) {
-    return (
-      <View style={styles.container}>
-        <SafeAreaView edges={['top']}>
-          <View style={styles.uploadingContainer}>
-            <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
-            </View>
-            <ActivityIndicator size="large" color="#10b981" />
-            <Text style={styles.uploadingText}>Comparing</Text>
-            <Text style={styles.uploadingSubtext}>Searching your closet…</Text>
-          </View>
-        </SafeAreaView>
-      </View>
-    );
-  }
+  // ── Idle / Camera ────────────────────────────────────────────────────────
+  if (flowState === 'idle') {
+    // Permission not yet determined — request it
+    if (!cameraPermission) {
+      return <View style={styles.container} />;
+    }
 
-  if (flowState === 'error' && selectedImage) {
-    return (
-      <View style={styles.container}>
-        <SafeAreaView edges={['top']}>
-          <View style={styles.uploadingContainer}>
-            <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
-            </View>
-            <Text style={styles.errorText}>Something went wrong</Text>
-            <Text style={styles.uploadingSubtext}>{errorMessage}</Text>
-            <View style={styles.buttonWrapper}>
-              <Button title="TRY AGAIN" onPress={reset} />
-            </View>
-          </View>
-        </SafeAreaView>
-      </View>
-    );
-  }
-
-  if (flowState === 'results' && selectedImage) {
-    return (
-      <View style={styles.container}>
-        <SafeAreaView edges={['top']} style={styles.flex}>
-          <ScrollView contentContainerStyle={styles.resultsContainer}>
-            <View style={styles.resultsHeader}>
-              <View style={styles.imagePreview}>
-                <Image source={{ uri: selectedImage }} style={styles.image} resizeMode="cover" />
-              </View>
-              <Text style={styles.resultTitle}>
-                {similarItems.length > 0 ? 'Similar Items Found' : 'No Matches'}
-              </Text>
-              <Text style={styles.resultSubtitle}>
-                {similarItems.length > 0
-                  ? `${similarItems.length} item${similarItems.length > 1 ? 's' : ''} in your closet`
-                  : "You're good to buy this item"}
-              </Text>
-            </View>
-
-            {similarItems.length > 0 ? (
-              <View style={styles.similarItemsContainer}>
-                <Text style={styles.sectionTitle}>Best Matches</Text>
-                {similarItems.map((item, index) => {
-                  const { label, color } = getSimilarityLabel(item.score);
-                  return (
-                    <View key={index} style={styles.similarItemCard}>
-                      <View style={styles.similarItemImage}>
-                        {item.url ? (
-                          <Image source={{ uri: item.url }} style={styles.image} resizeMode="cover" />
-                        ) : (
-                          <View style={styles.placeholderImage}>
-                            <Text style={styles.placeholderText}>Image</Text>
-                          </View>
-                        )}
-                      </View>
-                      <View style={styles.similarItemInfo}>
-                        <Text style={[styles.similarityLabel, { color }]}>{label}</Text>
-                        <Text style={styles.similarityPercentage}>
-                          {Math.round(item.score * 100)}% match
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            ) : (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>No similar items found</Text>
-                <Text style={styles.emptySubtitle}>This item is unique to your closet</Text>
-              </View>
-            )}
-
-            <Button title="SCAN ANOTHER ITEM" onPress={reset} />
-          </ScrollView>
-        </SafeAreaView>
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.container}>
-      <SafeAreaView edges={['top']}>
-        <View style={styles.mainScreenContainer}>
-          <View style={styles.mainScreenContent}>
-            <Text style={styles.mainTitle}>Compare Before Buying</Text>
-            <Text style={styles.mainSubtitle}>See if you already own something similar</Text>
-            <View style={styles.buttonContainer}>
-              <Button title="SCAN ITEMS" onPress={pickImage} />
-            </View>
-            <TouchableOpacity style={styles.closetLink} onPress={onGoToCloset} activeOpacity={0.7}>
-              <Text style={styles.closetLinkText}>Build your closet first →</Text>
+    // Permission denied — show fallback
+    if (!cameraPermission.granted) {
+      return (
+        <SafeAreaView style={styles.container} edges={['top']}>
+          <View style={styles.permissionInner}>
+            <Ionicons name="camera-outline" size={56} color={theme.darkGrey} style={{ marginBottom: 16 }} />
+            <Text style={styles.permissionTitle}>Camera Access Needed</Text>
+            <Text style={styles.permissionSub}>
+              Allow camera access to scan items from your closet.
+            </Text>
+            <TouchableOpacity
+              style={styles.permissionBtn}
+              onPress={requestCameraPermission}
+              activeOpacity={1}
+            >
+              <Text style={styles.permissionBtnText}>Grant Access</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.permissionBtn, styles.permissionBtnSecondary]}
+              onPress={pickFromLibrary}
+              activeOpacity={1}
+            >
+              <Text style={styles.permissionBtnTextSecondary}>Upload from Library</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      );
+    }
+
+    // Camera ready — designed layout
+    return (
+      <SafeAreaView style={styles.cameraPage} edges={['top']}>
+        {/* Item 1: Title — style guide top margin 62 from screen, minus safe area */}
+        <View style={[styles.topHeader, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
+          <Text style={styles.scanTitle}>Scan an image</Text>
+        </View>
+
+        {/* Item 2: Viewfinder */}
+        <View style={styles.viewfinderWrapper}>
+          <View style={styles.viewfinderContainer}>
+            <CameraView ref={cameraRef} style={styles.viewfinderCamera} facing="back" />
+            <View style={[styles.scannerCorner, styles.topLeft]} />
+            <View style={[styles.scannerCorner, styles.topRight]} />
+            <View style={[styles.scannerCorner, styles.bottomLeft]} />
+            <View style={[styles.scannerCorner, styles.bottomRight]} />
+          </View>
+        </View>
+
+        {/* Item 3: Action Controls Row */}
+        <View style={styles.cameraControlsRow}>
+          {/* Library icon (Left) */}
+          <TouchableOpacity style={styles.libraryBtnCircle} onPress={pickFromLibrary} activeOpacity={1}>
+            <Image 
+              source={require('../../assets/icons/add_image_icon.png')} 
+              style={[{ width: 68, height: 68 }, { tintColor: theme.primary }]} 
+              resizeMode="contain" 
+            />
+          </TouchableOpacity>
+
+          {/* Shutter (Center) */}
+          <TouchableOpacity onPress={takePicture} activeOpacity={1} style={styles.shutterBtnCircle}>
+            <Image 
+              source={require('../../assets/icons/shutter.png')} 
+              style={{ width: 93, height: 93 }} 
+              resizeMode="contain" 
+            />
+          </TouchableOpacity>
+
+          {/* Right Spacer */}
+          <View style={styles.controlSpacer} />
+        </View>
+        
+        {/* Item 4: Reservation for bottom nav bar spacing */}
+        <View style={styles.navBarReservation} />
+      </SafeAreaView>
+    );
+  }
+
+  // ── Preview ───────────────────────────────────────────────────────────────
+  if (flowState === 'preview' && selectedImage) {
+    return (
+      <SafeAreaView style={styles.cameraPage} edges={['top']}>
+        <View style={[styles.topHeader, { marginTop: Math.max(0, layout.marginTop - insets.top) }]}>
+          <Text style={styles.scanTitle}>Preview</Text>
+        </View>
+
+        {/* Item 2: Image Preview */}
+        <View style={styles.viewfinderWrapper}>
+          <View style={styles.viewfinderContainer}>
+            <Image source={{ uri: selectedImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={30} />
+            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
+            <Image source={{ uri: selectedImage }} style={styles.previewImage} resizeMode="contain" />
+          </View>
+        </View>
+
+        {/* Item 3: Action Controls Row */}
+        <View style={styles.previewControlsRow}>
+          <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={1}>
+            <Ionicons name="close" size={48} color={theme.textOnPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={1}>
+            <Ionicons name="checkmark" size={48} color={theme.textOnPrimary} />
+          </TouchableOpacity>
+        </View>
+        
+        {/* Item 4: Reservation for bottom nav bar spacing */}
+        <View style={styles.navBarReservation} />
+      </SafeAreaView>
+    );
+  }
+
+  // ── Analyzing ─────────────────────────────────────────────────────────────
+  if (flowState === 'comparing' && selectedImage) {
+    const progressWidth = progressAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: ['0%', '100%'],
+    });
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.analyzingContainer}>
+          <Image 
+            source={require('../../assets/icons/socks.gif')} 
+            style={{ width: 143, height: 143 }} 
+            resizeMode="contain"
+          />
+          <Text style={styles.analyzingText}>Analyzing...</Text>
+          <View style={styles.progressTrack}>
+            <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
           </View>
         </View>
       </SafeAreaView>
-    </View>
-  );
+    );
+  }
+
+  // ── Results View ────────────────────────────────────────────────────────
+  if ((flowState === 'results' || flowState === 'error') && selectedImage) {
+    const hasMatch = similarItems.length > 0 && flowState !== 'error';
+    const topThreeMatches = hasMatch ? similarItems.slice(0, 3) : [];
+
+    return (
+      <SafeAreaView style={styles.resultsPage} edges={['top']}>
+        {/* Item 1: Your Matches Header */}
+        <View style={styles.resultsHeaderContainer}>
+          <View style={styles.resultsOverlayHeader}>
+            <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={1}>
+              <Ionicons name="arrow-back" size={24} color={theme.primary} />
+            </TouchableOpacity>
+            <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
+            <TouchableOpacity onPress={confirmCompare} activeOpacity={1}>
+              <Image 
+                source={require('../../assets/icons/refresh.png')} 
+                style={[ { width: 28, height: 28 }, { tintColor: theme.primary } ]}
+                resizeMode="contain" 
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* The Body: Scanned Box + Match Card */}
+        <View style={styles.resultsBody}>
+          <View style={styles.yourMatchesBox}>
+            <Image
+              source={{ uri: selectedImage || undefined }}
+              style={StyleSheet.absoluteFillObject}
+              resizeMode="cover"
+              blurRadius={30}
+            />
+            <View style={[StyleSheet.absoluteFillObject, styles.yourMatchesBoxDim]} />
+            <Image
+              source={{ uri: selectedImage || undefined }}
+              style={styles.yourMatchesBoxForeground}
+              resizeMode="contain"
+            />
+          </View>
+
+          {/* The Overlapping Match Card — layout matches design: image ~upper 60%, text in lower third */}
+          <View style={styles.matchedItemBox}>
+            {hasMatch ? (
+              <>
+                {topThreeMatches.length > 1 ? (
+                  <>
+                    <View style={styles.matchedItemCarouselStage}>
+                      <ScrollView
+                        horizontal
+                        pagingEnabled
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.matchedItemCarousel}
+                        contentContainerStyle={styles.matchedItemCarouselContent}
+                        onMomentumScrollEnd={(e) => {
+                          const next = Math.round(e.nativeEvent.contentOffset.x / MATCH_CAROUSEL_WIDTH);
+                          setMatchIndex(Math.max(0, Math.min(next, topThreeMatches.length - 1)));
+                        }}
+                      >
+                        {topThreeMatches.map((match) => {
+                          const pct = Math.round(match.score * 100);
+                          return (
+                            <View
+                              key={match.s3_key}
+                              style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_CAROUSEL }]}
+                            >
+                              <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbCompact]}>
+                                <Image
+                                  source={{ uri: match.thumbnail_url || match.url }}
+                                  style={{ width: '100%', height: '100%' }}
+                                  resizeMode="contain"
+                                />
+                              </View>
+                              <View style={styles.matchedItemTextSpacer} />
+                              <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
+                                {match.name || 'Unnamed Item'}
+                              </Text>
+                              <Text style={styles.matchedItemScore}>{pct}% match</Text>
+                            </View>
+                          );
+                        })}
+                      </ScrollView>
+                    </View>
+                    <View style={styles.matchDotsRow}>
+                      {topThreeMatches.map((_, i) => (
+                        <View
+                          key={`dot-${i}`}
+                          style={[styles.matchDot, i === matchIndex ? styles.matchDotActive : styles.matchDotInactive]}
+                        />
+                      ))}
+                    </View>
+                  </>
+                ) : (
+                  <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
+                    <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]}>
+                      <Image
+                        source={{ uri: topThreeMatches[0].thumbnail_url || topThreeMatches[0].url }}
+                        style={{ width: '100%', height: '100%' }}
+                        resizeMode="contain"
+                      />
+                    </View>
+                    <View style={styles.matchedItemTextSpacer} />
+                    <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
+                      {topThreeMatches[0].name || 'Unnamed Item'}
+                    </Text>
+                    <Text style={styles.matchedItemScore}>
+                      {Math.round(topThreeMatches[0].score * 100)}% match
+                    </Text>
+                  </View>
+                )}
+              </>
+            ) : (
+              <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
+                <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]} />
+                <View style={styles.matchedItemTextSpacer} />
+                <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
+                  No Match Found
+                </Text>
+                <Text style={styles.matchedItemScore}>0% match</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* Add to closet action */}
+        <View style={styles.addToClosetWrap}>
+          <TouchableOpacity
+            style={[
+              styles.addToClosetBtn,
+              (savedToCloset || savingToCloset) && styles.addToClosetBtnDisabled,
+            ]}
+            onPress={handleAddToCloset}
+            activeOpacity={1}
+            disabled={savedToCloset || savingToCloset}
+          >
+            {savedToCloset ? (
+              <>
+                <Ionicons name="checkmark" size={20} color={theme.textOnPrimary} style={{ marginRight: 8 }} />
+                <Text style={styles.addToClosetBtnText}>Added to Closet</Text>
+              </>
+            ) : (
+              <Text style={styles.addToClosetBtnText}>
+                {savingToCloset ? 'Adding...' : 'Add to Closet'}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {/* Spacing for Nav Bar */}
+        <View style={styles.navBarReservation} />
+      </SafeAreaView>
+    );
+  }
+
+  return null;
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
-  flex: { flex: 1 },
-  uploadingContainer: {
-    paddingHorizontal: 24, paddingVertical: 32,
-    minHeight: '100%', justifyContent: 'center', alignItems: 'center',
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: theme.background,
   },
-  imagePreview: {
-    width: 220, height: 220, borderRadius: 24, overflow: 'hidden',
-    marginBottom: 28, borderWidth: 2, borderColor: '#e5e7eb',
+
+  // ── Camera / Idle ─────────────────────────────────────────────────────────
+  cameraPage: {
+    flex: 1,
+    backgroundColor: theme.background,
+    flexDirection: 'column',
+    alignItems: 'stretch',
   },
-  image: { width: '100%', height: '100%' },
-  uploadingText: {
-    fontSize: 24, fontFamily: 'Ubuntu-Bold', color: '#111827', marginTop: 20,
+  topHeader: {
+    paddingVertical: layout.marginBottom,
+    minHeight: 48,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+    flexShrink: 0,
   },
-  uploadingSubtext: {
-    fontSize: 16, fontFamily: 'Ubuntu-Medium', color: '#6b7280', marginTop: 10,
+  scanTitle: {
+    fontSize: 24,
+    fontFamily: fonts.bold,
+    color: theme.primary,
   },
-  resultsContainer: { paddingHorizontal: 24, paddingVertical: 32, paddingBottom: 120 },
-  resultsHeader: { alignItems: 'center', marginBottom: 32 },
-  resultTitle: {
-    fontSize: 32, fontFamily: 'Ubuntu-Bold', color: '#111827',
-    marginBottom: 12, marginTop: 20, letterSpacing: -0.5,
+  /** Fills space between title and controls — gaps use layout.sectionGap (20) */
+  viewfinderWrapper: {
+    flex: 1,
+    minHeight: 0,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: layout.sectionGap,
   },
-  resultSubtitle: {
-    fontSize: 16, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
-    textAlign: 'center', marginBottom: 8, lineHeight: 24,
+  viewfinderContainer: {
+    flex: 1,
+    width: SCREEN_WIDTH - 40,
+    maxWidth: '100%',
+    minHeight: 260,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    borderRadius: 36,
+    overflow: 'hidden',
+    shadowColor: isDark ? 'transparent' : '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+    backgroundColor: theme.backgroundMuted,
   },
-  similarItemsContainer: { marginBottom: 28 },
-  sectionTitle: { fontSize: 20, fontFamily: 'Ubuntu-Bold', color: '#111827', marginBottom: 20 },
-  similarItemCard: {
-    backgroundColor: '#f9fafb', borderRadius: 18, padding: 18, marginBottom: 14,
-    flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: '#e5e7eb',
+  viewfinderCamera: {
+    flex: 1,
   },
-  similarItemImage: {
-    width: 100, height: 100, borderRadius: 14, overflow: 'hidden',
-    marginRight: 18, borderWidth: 1, borderColor: '#e5e7eb',
+  scannerCorner: {
+    position: 'absolute',
+    width: 40,
+    height: 40,
+    borderColor: theme.background,
   },
-  similarItemInfo: { flex: 1 },
-  similarityLabel: { fontSize: 19, fontFamily: 'Ubuntu-Bold', marginBottom: 6 },
-  similarityPercentage: { fontSize: 15, fontFamily: 'Ubuntu-Medium', color: '#6b7280' },
-  emptyCard: {
-    backgroundColor: '#f0fdf4', borderRadius: 24, padding: 40,
-    alignItems: 'center', marginBottom: 20, borderWidth: 2, borderColor: '#10b981',
+  topLeft: {
+    top: 32,
+    left: 32,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderTopLeftRadius: 16,
   },
-  emptyTitle: { fontSize: 22, fontFamily: 'Ubuntu-Bold', color: '#10b981', marginBottom: 12 },
-  emptySubtitle: {
-    fontSize: 16, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
-    textAlign: 'center', lineHeight: 24,
+  topRight: {
+    top: 32,
+    right: 32,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderTopRightRadius: 16,
   },
-  errorText: {
-    fontSize: 24, fontFamily: 'Ubuntu-Bold', color: '#ef4444', marginTop: 20, marginBottom: 10,
+  bottomLeft: {
+    bottom: 32,
+    left: 32,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: 16,
   },
-  placeholderImage: {
-    width: '100%', height: '100%', backgroundColor: '#f3f4f6',
-    alignItems: 'center', justifyContent: 'center',
+  bottomRight: {
+    bottom: 32,
+    right: 32,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: 16,
   },
-  placeholderText: { fontSize: 15, fontFamily: 'Ubuntu-Medium', color: '#9ca3af' },
-  mainScreenContainer: {
-    minHeight: '100%', alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 28, paddingBottom: 20,
+  cameraControlsContainer: {
+    // Container removed to be sibling-friendly
   },
-  mainScreenContent: { width: '100%', maxWidth: 420 },
-  mainTitle: {
-    fontSize: 40, fontFamily: 'Ubuntu-Bold', color: '#111827',
-    textAlign: 'center', marginBottom: 12, letterSpacing: -1,
+  cameraControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 32,
+    width: SCREEN_WIDTH,
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
   },
-  mainSubtitle: {
-    fontSize: 17, fontFamily: 'Ubuntu-Regular', color: '#6b7280',
-    textAlign: 'center', marginBottom: 40, lineHeight: 26,
+  previewControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: SCREEN_WIDTH,
+    paddingHorizontal: layout.marginHorizontal,
+    marginBottom: layout.sectionGap,
+    flexShrink: 0,
   },
-  buttonContainer: { marginBottom: 28 },
-  buttonWrapper: { marginTop: 28, width: '100%' },
-  closetLink: { alignItems: 'center', paddingVertical: 18 },
-  closetLinkText: { fontSize: 16, fontFamily: 'Ubuntu-Bold', color: '#10b981' },
+  libraryBtnCircle: {
+    width: 93,
+    height: 93, // Matched to preview buttons height
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shutterBtnCircle: {
+    width: 93,
+    height: 93, // Matched to preview buttons height
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  controlSpacer: {
+    width: 93,
+    height: 93,
+  },
+  navBarReservation: {
+    height: NAV_BAR_COLUMN_TAIL,
+    width: SCREEN_WIDTH - 40,
+    alignSelf: 'center',
+    borderRadius: 88,
+    flexShrink: 0,
+  },
+
+  // ── Permission denied fallback ─────────────────────────────────────────────
+  permissionInner: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: layout.marginHorizontal,
+    paddingBottom: NAV_BAR_RESERVATION + layout.sectionGap,
+    gap: layout.marginBottom,
+  },
+  permissionTitle: {
+    fontSize: 22,
+    fontFamily: fonts.bold,
+    color: theme.textPrimary,
+    marginBottom: 4,
+  },
+  permissionSub: {
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: theme.darkGrey,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: layout.marginBottom,
+  },
+  permissionBtn: {
+    width: '100%',
+    backgroundColor: theme.primary,
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    borderBottomWidth: 4,
+    borderBottomColor: theme.primaryDark,
+    marginBottom: 4,
+  },
+  permissionBtnSecondary: {
+    backgroundColor: theme.background,
+    borderWidth: 2,
+    borderColor: theme.cardBorder,
+    borderBottomColor: theme.darkGrey,
+  },
+  permissionBtnText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
+  },
+  permissionBtnTextSecondary: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: theme.textPrimary,
+  },
+
+  // ── Preview ────────────────────────────────────────────────────────────────
+  previewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  cancelCircle: {
+    width: 93,
+    height: 93,
+    borderRadius: 46.5,
+    backgroundColor: theme.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmCircle: {
+    width: 93,
+    height: 93,
+    borderRadius: 46.5,
+    backgroundColor: theme.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // ── Analyzing ──────────────────────────────────────────────────────────────
+  analyzingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: NAV_BAR_RESERVATION,
+    gap: layout.sectionGap,
+  },
+  analyzingImageWrap: {
+    width: 276,
+    height: 350,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    backgroundColor: theme.backgroundMuted,
+    borderRadius: 36,
+    overflow: 'hidden',
+    shadowColor: isDark ? 'transparent' : '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  analyzingImage: {
+    width: '100%',
+    height: '100%',
+  },
+  analyzingText: {
+    fontSize: 20,
+    fontFamily: fonts.bold,
+    color: theme.primary,
+  },
+  progressTrack: {
+    width: 276,
+    height: 22,
+    backgroundColor: theme.backgroundMuted,
+    borderRadius: 11,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: theme.primary,
+    borderRadius: 11,
+  },
+
+  // ── Results ────────────────────────────────────────────────────────────────
+  resultsPage: {
+    flex: 1,
+    backgroundColor: theme.background,
+    alignItems: 'center',
+  },
+  resultsHeaderContainer: {
+    width: SCREEN_WIDTH - 40,
+    height: 40,
+    marginTop: layout.sectionGap,
+    marginBottom: layout.sectionGap,
+    justifyContent: 'center',
+  },
+  resultsOverlayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  resultsLayout: {
+    // Deleted in favor of resultsPage and resultsBody
+  },
+  resultsBody: {
+    alignItems: 'center',
+    width: SCREEN_WIDTH - 40,
+  },
+  addToClosetWrap: {
+    width: SCREEN_WIDTH - 40,
+    alignItems: 'center',
+    marginTop: layout.sectionGap,
+  },
+  addToClosetBtn: {
+    width: '100%',
+    backgroundColor: theme.primary,
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    borderBottomWidth: 4,
+    borderBottomColor: theme.primaryDark,
+  },
+  addToClosetBtnDisabled: {
+    opacity: 0.7,
+  },
+  addToClosetBtnText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
+  },
+  resultsBackCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: theme.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.background,
+  },
+  resultsOverlayTitle: {
+    fontSize: 22,
+    fontFamily: fonts.bold,
+    color: theme.primary,
+  },
+  resultsCenteredContent: {
+    alignItems: 'center',
+  },
+  yourMatchesBox: {
+    width: SCREEN_WIDTH - 40,
+    height: 478.8,
+    backgroundColor: theme.backgroundMuted,
+    borderRadius: 36,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    shadowColor: isDark ? 'transparent' : '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  yourMatchesBoxDim: {
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  yourMatchesBoxForeground: {
+    width: '100%',
+    height: '100%',
+  },
+  matchedItemBox: {
+    width: 316,
+    height: MATCH_CARD_HEIGHT,
+    backgroundColor: theme.background,
+    borderWidth: 2,
+    borderColor: theme.primary,
+    borderRadius: 42.99,
+    alignItems: 'center',
+    marginTop: -210, // Adjusted to match the screenshot overlap
+    justifyContent: 'flex-start',
+    paddingTop: MATCH_CARD_PADDING_TOP,
+    paddingHorizontal: layout.marginHorizontal,
+    paddingBottom: MATCH_CARD_PADDING_BOTTOM,
+    shadowColor: isDark ? 'transparent' : '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  matchedItemCarouselStage: {
+    height: MATCH_SLIDE_HEIGHT_CAROUSEL,
+    width: MATCH_CAROUSEL_WIDTH,
+    alignItems: 'center',
+  },
+  matchedItemStack: {
+    width: MATCH_CAROUSEL_WIDTH,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  /** Pushes title + % into the lower third (reference card) */
+  matchedItemTextSpacer: {
+    flex: 1,
+    minHeight: 16,
+    width: '100%',
+  },
+  matchedItemThumbContainer: {
+    width: 160,
+    backgroundColor: theme.backgroundMuted,
+    borderRadius: 10.75,
+    overflow: 'hidden',
+  },
+  matchedItemThumbTall: {
+    height: Math.round(MATCH_SLIDE_HEIGHT_SINGLE * 0.72),
+  },
+  matchedItemThumbCompact: {
+    height: Math.round(MATCH_SLIDE_HEIGHT_CAROUSEL * 0.70),
+  },
+  matchedItemCarousel: {
+    width: MATCH_CAROUSEL_WIDTH,
+    height: MATCH_SLIDE_HEIGHT_CAROUSEL,
+  },
+  matchedItemCarouselContent: {
+    alignItems: 'flex-start',
+  },
+  matchedItemName: {
+    fontSize: 22,
+    fontFamily: 'Roboto',
+    fontWeight: '700',
+    color: theme.primary,
+    textAlign: 'center',
+    lineHeight: 26,
+    marginBottom: 6,
+    paddingHorizontal: 8,
+    maxWidth: MATCH_CAROUSEL_WIDTH - 8,
+  },
+  matchedItemScore: {
+    fontSize: 18,
+    fontFamily: 'Roboto',
+    fontWeight: '500',
+    color: theme.primary,
+    opacity: 0.9,
+    lineHeight: 22,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  matchDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    height: MATCH_DOTS_AREA,
+    alignSelf: 'center',
+  },
+  matchDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  matchDotActive: {
+    backgroundColor: '#4F5D75',
+  },
+  matchDotInactive: {
+    backgroundColor: '#E4E4E4',
+  },
+
+  // Shared buttons — Duolingo-style
+  primaryBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.primary,
+    borderRadius: 10, // Updated to 10px
+    paddingVertical: 16,
+    marginBottom: 12,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.primaryDark,
+  },
+  primaryBtnText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
+  },
+  secondaryBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.backgroundMuted,
+    borderRadius: 10, // Updated to 10px
+    paddingVertical: 16,
+    borderWidth: 0, // Prefer borderBottom only
+    borderBottomWidth: 4,
+    borderColor: 'transparent',
+    borderBottomColor: theme.cardBorder, // lightGreyDark equivalent
+  },
+  secondaryBtnText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: theme.textPrimary,
+  },
 });

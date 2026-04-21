@@ -2,9 +2,10 @@ import React from 'react';
 import { View, Text, ScrollView, Image, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from './Button';
+import { colors, fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface SimilarItem {
-  filename: string;
   s3_key: string;
   url: string;
   score: number;
@@ -17,22 +18,35 @@ interface CompareResultsProps {
   onDelete?: () => void;
 }
 
-const getSimilarityLabel = (score: number): { label: string; color: string } => {
-  if (score >= 0.95) return { label: 'Nearly Identical', color: '#ef4444' };
-  if (score >= 0.90) return { label: 'Very Similar', color: '#f97316' };
-  if (score >= 0.85) return { label: 'Similar', color: '#f59e0b' };
-  if (score >= 0.75) return { label: 'Somewhat Similar', color: '#eab308' };
-  return { label: 'Slightly Similar', color: '#84cc16' };
+const getSimilarityLabel = (score: number, theme: any): { label: string; color: string } => {
+  if (score >= 0.95) return { label: 'Nearly Identical', color: theme.error };
+  if (score >= 0.90) return { label: 'Very Similar', color: theme.primary };
+  if (score >= 0.85) return { label: 'Similar', color: theme.primary };
+  if (score >= 0.75) return { label: 'Somewhat Similar', color: theme.primary };
+  return { label: 'Slightly Similar', color: theme.confirmation };
 };
 
 export default function CompareResults({ selectedImageUrl, similarItems, onClose, onDelete }: CompareResultsProps) {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   return (
     <View style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
             <View style={styles.imagePreview}>
-              <Image source={{ uri: selectedImageUrl }} style={styles.image} resizeMode="cover" />
+              <Image
+                source={{ uri: selectedImageUrl }}
+                style={StyleSheet.absoluteFillObject}
+                resizeMode="cover"
+                blurRadius={30}
+              />
+              <View style={[StyleSheet.absoluteFillObject, styles.imagePreviewDim]} />
+              <Image
+                source={{ uri: selectedImageUrl }}
+                style={styles.imagePreviewForeground}
+                resizeMode="contain"
+              />
             </View>
             
             <Text style={styles.resultTitle}>
@@ -49,7 +63,7 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
             <View style={styles.similarItemsContainer}>
               <Text style={styles.sectionTitle}>Best Matches</Text>
               {similarItems.map((item) => {
-                const { label, color } = getSimilarityLabel(item.score);
+                const { label, color } = getSimilarityLabel(item.score, theme);
                 return (
                   <View key={item.s3_key} style={styles.similarItemCard}>
                     <View style={styles.similarItemImage}>
@@ -80,7 +94,7 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
             <TouchableOpacity
               style={styles.deleteButton}
               onPress={onDelete}
-              activeOpacity={0.85}
+              activeOpacity={1}
             >
               <Text style={styles.deleteButtonText}>DELETE ITEM</Text>
             </TouchableOpacity>
@@ -93,10 +107,10 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: theme.background,
   },
   flex: {
     flex: 1,
@@ -111,29 +125,42 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   imagePreview: {
-    width: 220,
-    height: 220,
-    borderRadius: 24,
+    width: 260,
+    height: 330,
+    borderRadius: 36,
     overflow: 'hidden',
     marginBottom: 28,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
+    backgroundColor: theme.backgroundMuted,
+    shadowColor: isDark ? 'transparent' : '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  imagePreviewDim: {
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  imagePreviewForeground: {
+    width: '100%',
+    height: '100%',
   },
   image: {
     width: '100%',
     height: '100%',
   },
   resultTitle: {
-    fontSize: 32,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontSize: 24,
+    fontFamily: fonts.bold,
+    color: theme.textPrimary,
     marginBottom: 12,
     letterSpacing: -0.5,
   },
   resultSubtitle: {
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: theme.darkGrey,
     textAlign: 'center',
     marginBottom: 8,
     lineHeight: 24,
@@ -143,19 +170,19 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#111827',
+    fontFamily: fonts.bold,
+    color: theme.textPrimary,
     marginBottom: 20,
   },
   similarItemCard: {
-    backgroundColor: '#f9fafb',
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 18,
     padding: 18,
     marginBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#e5e7eb',
+    borderColor: theme.cardBorder,
   },
   similarItemImage: {
     width: 100,
@@ -164,40 +191,40 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginRight: 18,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: theme.cardBorder,
   },
   similarItemInfo: {
     flex: 1,
   },
   similarityLabel: {
-    fontSize: 19,
-    fontFamily: 'Ubuntu-Bold',
+    fontSize: 16,
+    fontFamily: fonts.bold,
     marginBottom: 6,
   },
   similarityPercentage: {
-    fontSize: 15,
-    fontFamily: 'Ubuntu-Medium',
-    color: '#6b7280',
+    fontSize: 14,
+    fontFamily: fonts.medium,
+    color: theme.darkGrey,
   },
   emptyCard: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: theme.primary,
     borderRadius: 24,
     padding: 40,
     alignItems: 'center',
     marginBottom: 20,
     borderWidth: 2,
-    borderColor: '#10b981',
+    borderColor: theme.primary,
   },
   emptyTitle: {
     fontSize: 22,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#10b981',
+    fontFamily: fonts.bold,
+    color: theme.primary,
     marginBottom: 12,
   },
   emptySubtitle: {
-    fontSize: 16,
-    fontFamily: 'Ubuntu-Regular',
-    color: '#6b7280',
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: theme.darkGrey,
     textAlign: 'center',
     lineHeight: 24,
   },
@@ -207,15 +234,15 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 6,
-    backgroundColor: '#ef4444',
-    borderBottomColor: '#dc2626',
+    borderBottomWidth: 4,
+    backgroundColor: theme.error,
+    borderBottomColor: '#8B0202',
     marginBottom: 12,
   },
   deleteButtonText: {
-    fontSize: 20,
-    fontFamily: 'Ubuntu-Bold',
-    color: '#ffffff',
+    fontSize: 14,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
     letterSpacing: 1,
   },
 });

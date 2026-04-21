@@ -1,6 +1,6 @@
 import logging
 
-from backend.database.supabase_client import supabase
+from database.supabase_client import supabase
 
 
 logger = logging.getLogger(__name__)

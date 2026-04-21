@@ -8,31 +8,32 @@ import {
   Image,
 } from 'react-native';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
+import { colors, fonts } from '../theme';
+import { useTheme } from '../context/ThemeContext';
+
+const BUTTON_WIDTH = 354;
 
 interface GoogleSignInButtonProps {
-  /** Called when ID token is successfully obtained */
   onSuccess?: (idToken: string) => void;
-  /** Called when sign-in fails */
   onError?: (error: string) => void;
-  /** Custom button text */
   text?: string;
 }
 
 export function GoogleSignInButton({
   onSuccess,
   onError,
-  text = 'Continue with Google',
+  text = 'Log in with Google',
 }: GoogleSignInButtonProps) {
   const { promptAsync, idToken, loading, error, state, reset } = useGoogleAuth();
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
 
-  // Handle successful authentication
   useEffect(() => {
     if (state === 'success' && idToken) {
       onSuccess?.(idToken);
     }
   }, [state, idToken, onSuccess]);
 
-  // Handle errors
   useEffect(() => {
     if (state === 'error' && error) {
       onError?.(error);
@@ -40,7 +41,7 @@ export function GoogleSignInButton({
   }, [state, error, onError]);
 
   const handlePress = async () => {
-    reset(); // Clear any previous state
+    reset();
     await promptAsync();
   };
 
@@ -49,14 +50,14 @@ export function GoogleSignInButton({
       style={[styles.button, loading && styles.buttonDisabled]}
       onPress={handlePress}
       disabled={loading}
-      activeOpacity={0.8}
+      activeOpacity={1}
     >
       {loading ? (
-        <ActivityIndicator size="small" color="#000" />
+        <ActivityIndicator size="small" color={theme.textOnPrimary} />
       ) : (
         <View style={styles.content}>
-          <Image 
-            source={require('../../assets/google.png')} 
+          <Image
+            source={require('../../assets/google.png')}
             style={styles.googleIcon}
             resizeMode="contain"
           />
@@ -67,35 +68,39 @@ export function GoogleSignInButton({
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   button: {
-    backgroundColor: '#fff',
+    width: BUTTON_WIDTH,
+    minHeight: 56,
+    backgroundColor: theme.primary,
+    borderRadius: 10,
     paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    flexDirection: 'row',
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 52,
+    gap: 10,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.primaryDark,
   },
   buttonDisabled: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
   },
   googleIcon: {
-    width: 24,
-    height: 24,
-    marginRight: 12,
+    width: 20,
+    height: 20,
   },
   text: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: fonts.medium,
+    color: theme.textOnPrimary,
+    includeFontPadding: false,
   },
 });
 
 export default GoogleSignInButton;
-

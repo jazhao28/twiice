@@ -1,14 +1,39 @@
 import React, { useState, useEffect } from 'react';
-import { View, StatusBar, StyleSheet, Alert, ActivityIndicator, Text } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts } from 'expo-font';
+import {
+  View,
+  StatusBar,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  Text,
+  TouchableOpacity,
+  Image,
+} from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Login from './src/pages/Login';
 import Home from './src/pages/Home';
 import Closet from './src/pages/Closet';
 import Navbar from './src/components/Navbar';
-import { getStoredUser, getAccessToken, clearAuth } from './src/utils/authStorage';
+import Onboarding from './src/pages/Onboarding';
+import Account from './src/pages/Account';
+import {
+  getStoredUser,
+  getAccessToken,
+  getHasSeenOnboarding,
+  setHasSeenOnboarding,
+  clearAuth, // Re-exporting if needed, but we already have it
+} from './src/utils/authStorage';
+import * as SecureStore from 'expo-secure-store';
+import {
+  useFonts,
+  Roboto_400Regular,
+  Roboto_500Medium,
+  Roboto_700Bold,
+} from '@expo-google-fonts/roboto';
+import { colors, fonts, typography, layout } from './src/theme';
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 
-type Screen = 'upload' | 'closet';
+type Screen = 'upload' | 'closet' | 'account';
 
 interface User {
   id: string;
@@ -17,12 +42,30 @@ interface User {
   picture?: string;
 }
 
+
+const FACTS = [
+  "Most clothing items are only worn 7–10 times before being discarded.",
+  "Around 85% of all textiles end up in landfills each year.",
+  "The average person throws away over 80 pounds of clothing yearly.",
+  "Less than 1% of clothing is recycled into new garments.",
+  "Extending a garment’s life by 9 months can reduce its environmental impact by up to 30%.",
+];
+
 export default function App() {
+  return (
+    <ThemeProvider>
+      <InnerApp />
+    </ThemeProvider>
+  );
+}
+
+function InnerApp() {
+  const { theme, isDark } = useTheme();
+
   const [fontsLoaded] = useFonts({
-    'Ubuntu-Light': require('./assets/fonts/Ubuntu/Ubuntu-Light.ttf'),
-    'Ubuntu-Regular': require('./assets/fonts/Ubuntu/Ubuntu-Regular.ttf'),
-    'Ubuntu-Medium': require('./assets/fonts/Ubuntu/Ubuntu-Medium.ttf'),
-    'Ubuntu-Bold': require('./assets/fonts/Ubuntu/Ubuntu-Bold.ttf'),
+    Roboto_400Regular,
+    Roboto_500Medium,
+    Roboto_700Bold,
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -30,19 +73,25 @@ export default function App() {
   const [accessToken, setAccessToken] = useState<string>('');
   const [screen, setScreen] = useState<Screen>('upload');
   const [isLoading, setIsLoading] = useState(true);
+  const [isPostLoginLoading, setIsPostLoginLoading] = useState(false);
+  // null = still loading from storage; false = show onboarding; true = skip
+  const [hasSeenOnboarding, setHasSeenOnboardingState] = useState<boolean | null>(null);
 
-  // Auto-login on app launch
+  // Pick a random fact exactly once when the App mounts
+  const [randomFact] = useState(() => FACTS[Math.floor(Math.random() * FACTS.length)]);
+
   useEffect(() => {
     checkAuth();
   }, []);
 
   const checkAuth = async () => {
     try {
-      const [storedUser, storedToken] = await Promise.all([
+      const [storedUser, storedToken, seenOnboarding] = await Promise.all([
         getStoredUser(),
         getAccessToken(),
+        getHasSeenOnboarding(),
       ]);
-      
+      setHasSeenOnboardingState(seenOnboarding);
       if (storedUser && storedToken) {
         setUser(storedUser);
         setAccessToken(storedToken);
@@ -50,18 +99,30 @@ export default function App() {
       }
     } catch (error) {
       console.error('Auto-login failed:', error);
+      // Ensure we never stay stuck on the loading screen
+      setHasSeenOnboardingState(false);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleOnboardingComplete = async () => {
+    await setHasSeenOnboarding();
+    setHasSeenOnboardingState(true);
+  };
+
   const handleLoginSuccess = (userData: User) => {
+    setIsPostLoginLoading(true);
     setUser(userData);
     setIsAuthenticated(true);
-    // Token is already saved in storage by Login component
     getAccessToken().then((token: string | null) => {
       if (token) setAccessToken(token);
     });
+
+    // Artificial delay to show the "Did you know?" screen after login
+    setTimeout(() => {
+      setIsPostLoginLoading(false);
+    }, 3000);
   };
 
   const handleLogout = () => {
@@ -85,43 +146,65 @@ export default function App() {
     );
   };
 
-  // Show loading screen while checking auth or loading fonts
-  if (isLoading || !fontsLoaded) {
+
+
+  if (isLoading || isPostLoginLoading || !fontsLoaded || hasSeenOnboarding === null) {
     return (
       <SafeAreaProvider>
-        <View style={[styles.container, styles.centerContent]}>
-          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-          <ActivityIndicator size="large" color="#10b981" />
-          <Text style={styles.loadingText}>Loading...</Text>
+        <View style={[styles.container, styles.centerContent, { backgroundColor: theme.background }]}>
+          <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+          <Image
+            source={require('./assets/icons/socks.gif')}
+            style={styles.loadingGif}
+          />
+          <View style={styles.loadingTextWrap}>
+            <Text style={styles.didYouKnowTitle}>Did you know?</Text>
+            <Text style={styles.didYouKnowText}>
+              {randomFact}
+            </Text>
+          </View>
         </View>
       </SafeAreaProvider>
     );
   }
 
-  // Show login screen if not authenticated
   if (!isAuthenticated) {
     return (
       <SafeAreaProvider>
-        <View style={styles.container}>
-          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+          <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
           <Login onLoginSuccess={handleLoginSuccess} />
         </View>
       </SafeAreaProvider>
     );
   }
 
-  // Show main app after authentication
+  if (!hasSeenOnboarding) {
+    return (
+      <SafeAreaProvider>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+          <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+          <Onboarding onComplete={handleOnboardingComplete} />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider>
-      <View style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-        {/* Both screens stay mounted so state (similarity cache, closet data, etc.)
-            survives tab switches. display:'none' hides without unmounting. */}
-        <View style={[styles.screen, screen !== 'upload' && styles.hidden]}>
-          <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
-        </View>
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+        {/* Home/camera is unmounted when not active so the camera releases properly */}
+        {screen === 'upload' ? (
+          <View style={styles.screen}>
+            <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
+          </View>
+        ) : null}
         <View style={[styles.screen, screen !== 'closet' && styles.hidden]}>
           <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
+        </View>
+        <View style={[styles.screen, screen !== 'account' && styles.hidden]}>
+          <Account user={user} onLogout={handleLogout} />
         </View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />
@@ -153,11 +236,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  loadingText: {
-    color: '#9ca3af',
-    fontSize: 17,
-    marginTop: 20,
-    fontFamily: 'Ubuntu-Medium',
+  loadingGif: {
+    width: 175,
+    height: 200,
+    resizeMode: 'contain' as const,
+    marginBottom: 32,
+  },
+  loadingTextWrap: {
+    width: 276,
+    alignItems: 'center',
+  },
+  didYouKnowTitle: {
+    fontFamily: fonts.bold,
+    fontSize: 24,
+    lineHeight: 28,
+    color: colors.primary,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  didYouKnowText: {
+    fontFamily: fonts.medium,
+    fontSize: 16,
+    lineHeight: 21,
+    color: colors.primary,
+    textAlign: 'center',
   },
 });
-

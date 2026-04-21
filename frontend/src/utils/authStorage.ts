@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 
 const TOKEN_KEY = 'accessToken';
 const USER_KEY = 'user';
+const ONBOARDING_KEY = 'hasSeenOnboarding';
 
 export interface StoredUser {
   id: string;
@@ -66,6 +67,29 @@ export async function clearAuth(): Promise<void> {
 export async function isAuthenticated(): Promise<boolean> {
   const token = await getAccessToken();
   return token !== null;
+}
+
+/**
+ * Check whether the onboarding flow has been completed
+ */
+export async function getHasSeenOnboarding(): Promise<boolean> {
+  try {
+    const value = await SecureStore.getItemAsync(ONBOARDING_KEY);
+    return value === 'true';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Mark the onboarding flow as completed
+ */
+export async function setHasSeenOnboarding(): Promise<void> {
+  try {
+    await SecureStore.setItemAsync(ONBOARDING_KEY, 'true');
+  } catch (error) {
+    console.error('Failed to save onboarding flag:', error);
+  }
 }
 
 
