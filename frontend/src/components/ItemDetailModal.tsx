@@ -14,13 +14,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { ClosetItem, deleteClosetItem, updateClosetItem } from '../services/api';
-import { colors, fonts } from '../theme';
+import { colors, fonts, layout, spacing } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const SECTION_GAP = 20;
-const BUTTON_GAP = 12;
 
 const CATEGORY_LABELS = [
   'Tops', 'Pants', 'Shorts', 'Dresses', 'Skirts',
@@ -99,6 +98,7 @@ export default function ItemDetailModal({
 
   const saveEdit = async () => {
     if (!localItem) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const trimmedName = editName.trim();
     const trimmedDesc = editDesc.trim();
     const categoryStr = editTags.join(', ') || 'Other';
@@ -132,6 +132,7 @@ export default function ItemDetailModal({
   };
 
   const handleDelete = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     Alert.alert('Delete Item', 'Remove this item from your closet permanently?', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -168,6 +169,7 @@ export default function ItemDetailModal({
       onRequestClose={onClose}
     >
       <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.dragHandle} />
 
         {/* ── Header ── */}
         <View style={styles.header}>
@@ -338,6 +340,16 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
 
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.lightGrey,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+
   // ── Header ──
   header: {
     flexDirection: 'row',
@@ -345,8 +357,8 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     justifyContent: 'space-between',
     width: SCREEN_WIDTH - 40,
     height: 40,
-    marginTop: 24,
-    marginBottom: SECTION_GAP,
+    marginTop: spacing.lg,
+    marginBottom: layout.sectionGap,
   },
   headerTitle: {
     fontSize: 24,
@@ -373,7 +385,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 36,
     overflow: 'hidden',
     backgroundColor: theme.backgroundMuted,
-    marginBottom: SECTION_GAP,
+    marginBottom: layout.sectionGap,
   },
 
   // ── View mode ──
@@ -384,7 +396,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginBottom: SECTION_GAP,
+    marginBottom: layout.sectionGap,
   },
   itemName: {
     fontSize: 24,
@@ -396,8 +408,8 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   tagsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: SECTION_GAP,
+    gap: spacing.sm,
+    marginBottom: layout.sectionGap,
   },
   tagChip: {
     height: 32,
@@ -417,7 +429,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     fontSize: 14,
     fontFamily: fonts.regular,
     color: theme.primary,
-    marginBottom: SECTION_GAP,
+    marginBottom: layout.sectionGap,
     lineHeight: 16,
     letterSpacing: 0,
   },
@@ -436,7 +448,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   outlinedField: {
     width: '100%',
-    marginBottom: SECTION_GAP,
+    marginBottom: layout.sectionGap,
     position: 'relative',
   },
   outlinedLabel: {
@@ -463,19 +475,19 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   editTagsSection: {
     width: '100%',
-    marginBottom: SECTION_GAP,
+    marginBottom: layout.sectionGap,
   },
   editTagsTitle: {
     fontSize: 16,
     fontFamily: fonts.medium,
     color: theme.primary,
-    marginBottom: 10,
+    marginBottom: layout.marginBottom,
     lineHeight: 21,
   },
   editTagsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   editTag: {
     height: 32,
@@ -508,8 +520,8 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   editActions: {
     width: '100%',
-    marginTop: SECTION_GAP,
-    gap: BUTTON_GAP,
+    marginTop: layout.sectionGap,
+    gap: 12,
   },
   actionBtnText: {
     fontSize: 16,

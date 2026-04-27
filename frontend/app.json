@@ -42,6 +42,12 @@
     ],
     "experiments": {
       "tsconfigPaths": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d32b3196-6ca9-4336-a542-4c6fc9fbcb84"
+      }
+    },
+    "owner": "twiice"
   }
 }

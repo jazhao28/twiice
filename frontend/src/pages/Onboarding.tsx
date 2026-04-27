@@ -10,6 +10,7 @@ import {
   Image,
   ImageSourcePropType,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
 import { useTheme } from '../context/ThemeContext';
@@ -158,11 +159,13 @@ const dotStyles = StyleSheet.create({
 
 function OnboardingSlide({
   slide,
+  isFirst,
   isLast,
   onNext,
   onComplete,
 }: {
   slide: Slide;
+  isFirst: boolean;
   isLast: boolean;
   onNext: () => void;
   onComplete: () => void;
@@ -226,10 +229,18 @@ function OnboardingSlide({
         {isLast ? (
           <TouchableOpacity
             style={slideStyles.getStartedBtn}
-            onPress={onComplete}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); onComplete(); }}
             activeOpacity={1}
           >
             <Text style={slideStyles.getStartedText}>Let's get started!</Text>
+          </TouchableOpacity>
+        ) : !isFirst ? (
+          <TouchableOpacity
+            style={slideStyles.nextBtn}
+            onPress={() => { Haptics.selectionAsync(); onNext(); }}
+            activeOpacity={1}
+          >
+            <Text style={slideStyles.nextBtnText}>Next</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -323,6 +334,21 @@ const slideStyles = StyleSheet.create({
     fontSize: 14,
     color: colors.textOnPrimary,
   },
+  nextBtn: {
+    width: 354,
+    backgroundColor: colors.backgroundMuted,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.lightGreyDark,
+  },
+  nextBtnText: {
+    fontFamily: fonts.bold,
+    fontSize: 14,
+    color: colors.primary,
+  },
 });
 
 // ─── Main Onboarding component ──────────────────────────────────────────────────
@@ -359,7 +385,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Skip — top right, hidden on last slide */}
       {activeIndex < SLIDES.length - 1 ? (
-        <TouchableOpacity style={styles.skipBtn} onPress={onComplete} activeOpacity={1}>
+        <TouchableOpacity style={styles.skipBtn} onPress={() => { Haptics.selectionAsync(); onComplete(); }} activeOpacity={1}>
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       ) : null}
@@ -377,6 +403,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
         renderItem={({ item, index }) => (
           <OnboardingSlide
             slide={item}
+            isFirst={index === 0}
             isLast={index === SLIDES.length - 1}
             onNext={goToNext}
             onComplete={onComplete}

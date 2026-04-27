@@ -14,9 +14,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { getCloset, compareImages, uploadImage } from '../services/api';
 import { fonts, layout, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
 import { useTheme } from '../context/ThemeContext';
+import ErrorToast from '../components/ErrorToast';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const MATCH_CAROUSEL_WIDTH = 268;
@@ -56,21 +58,40 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   const [matchIndex, setMatchIndex] = useState(0);
   const [savingToCloset, setSavingToCloset] = useState(false);
   const [savedToCloset, setSavedToCloset] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
   const progressAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (flowState === 'comparing') {
       progressAnim.setValue(0);
       Animated.timing(progressAnim, {
-        toValue: 0.8,
+        toValue: 0.85,
         duration: 4000,
         useNativeDriver: false,
       }).start();
+      const pulse = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 0.45, duration: 600, useNativeDriver: false }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: false }),
+        ])
+      );
+      pulse.start();
+      return () => pulse.stop();
+    } else {
+      pulseAnim.setValue(1);
+      if (flowState === 'results' || flowState === 'error') {
+        Animated.timing(progressAnim, {
+          toValue: 1,
+          duration: 250,
+          useNativeDriver: false,
+        }).start();
+      }
     }
-  }, [flowState, progressAnim]);
+  }, [flowState, progressAnim, pulseAnim]);
 
   useEffect(() => {
     setMatchIndex(0);
@@ -93,6 +114,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
   const takePicture = async () => {
     if (!cameraRef.current) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: 1.0 });
       if (photo?.uri) {
@@ -106,6 +128,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
   const confirmCompare = async () => {
     if (!selectedImage) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setFlowState('comparing');
     setErrorMessage(null);
     setSimilarItems([]);
@@ -146,6 +169,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   };
 
   const reset = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedImage(null);
     setFlowState('idle');
     setErrorMessage(null);
@@ -160,13 +184,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     try {
       const res = await uploadImage(selectedImage, accessToken, true, 'Clothing');
       setSavedToCloset(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (res.indexed === false) {
-        Alert.alert(
-          'Added with limited search',
-          "Your item was saved, but it couldn't be indexed for similarity search right now. You can edit its details in Closet.",
-        );
+        setSuccessMessage("Saved! Similarity search may take a moment.");
       } else {
-        Alert.alert('Added to closet', 'You can edit its details in Closet.');
+        setSuccessMessage('Added to closet!');
       }
     } catch (error) {
       Alert.alert('Error', error instanceof Error ? error.message : 'Failed to add to closet.');
@@ -309,7 +331,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           />
           <Text style={styles.analyzingText}>Analyzing...</Text>
           <View style={styles.progressTrack}>
-            <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
+            <Animated.View style={[styles.progressFill, { width: progressWidth, opacity: pulseAnim }]} />
           </View>
         </View>
       </SafeAreaView>
@@ -375,13 +397,19 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                           setMatchIndex(Math.max(0, Math.min(next, topThreeMatches.length - 1)));
                         }}
                       >
-                        {topThreeMatches.map((match) => {
+                        {topThreeMatches.map((match, i) => {
                           const pct = Math.round(match.score * 100);
+                          const scoreColor = match.score >= 0.85 ? theme.confirmation : theme.primary;
                           return (
                             <View
                               key={match.s3_key}
                               style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_CAROUSEL }]}
                             >
+                              {i === 0 && (
+                                <View style={styles.topMatchBadge}>
+                                  <Text style={styles.topMatchBadgeText}>Top Match</Text>
+                                </View>
+                              )}
                               <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbCompact]}>
                                 <Image
                                   source={{ uri: match.thumbnail_url || match.url }}
@@ -393,7 +421,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                               <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
                                 {match.name || 'Unnamed Item'}
                               </Text>
-                              <Text style={styles.matchedItemScore}>{pct}% match</Text>
+                              <Text style={[styles.matchedItemScore, { color: scoreColor }]}>{pct}% match</Text>
                             </View>
                           );
                         })}
@@ -410,6 +438,9 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                   </>
                 ) : (
                   <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
+                    <View style={styles.topMatchBadge}>
+                      <Text style={styles.topMatchBadgeText}>Top Match</Text>
+                    </View>
                     <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]}>
                       <Image
                         source={{ uri: topThreeMatches[0].thumbnail_url || topThreeMatches[0].url }}
@@ -421,7 +452,9 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                     <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
                       {topThreeMatches[0].name || 'Unnamed Item'}
                     </Text>
-                    <Text style={styles.matchedItemScore}>
+                    <Text style={[styles.matchedItemScore, {
+                      color: topThreeMatches[0].score >= 0.85 ? theme.confirmation : theme.primary
+                    }]}>
                       {Math.round(topThreeMatches[0].score * 100)}% match
                     </Text>
                   </View>
@@ -432,9 +465,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                 <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]} />
                 <View style={styles.matchedItemTextSpacer} />
                 <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
-                  No Match Found
+                  {flowState === 'error' ? 'Something went wrong' : 'No Match Found'}
                 </Text>
-                <Text style={styles.matchedItemScore}>0% match</Text>
+                <Text style={styles.matchedItemScore}>
+                  {flowState === 'error' && errorMessage ? errorMessage : '0% match'}
+                </Text>
               </View>
             )}
           </View>
@@ -466,6 +501,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
         {/* Spacing for Nav Bar */}
         <View style={styles.navBarReservation} />
+        <ErrorToast
+          message={successMessage}
+          variant="success"
+          onDismiss={() => setSuccessMessage(null)}
+        />
       </SafeAreaView>
     );
   }
@@ -865,6 +905,20 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   matchedItemCarouselContent: {
     alignItems: 'flex-start',
+  },
+  topMatchBadge: {
+    alignSelf: 'center',
+    backgroundColor: theme.primary,
+    borderRadius: 100,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    marginBottom: 10,
+    overflow: 'hidden',
+  },
+  topMatchBadgeText: {
+    fontSize: 12,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
   },
   matchedItemName: {
     fontSize: 22,

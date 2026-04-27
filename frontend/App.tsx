@@ -114,15 +114,12 @@ function InnerApp() {
   const handleLoginSuccess = (userData: User) => {
     setIsPostLoginLoading(true);
     setUser(userData);
-    setIsAuthenticated(true);
     getAccessToken().then((token: string | null) => {
       if (token) setAccessToken(token);
+      setIsAuthenticated(true);
+      // Show the "Did you know?" screen briefly after login
+      setTimeout(() => setIsPostLoginLoading(false), 3000);
     });
-
-    // Artificial delay to show the "Did you know?" screen after login
-    setTimeout(() => {
-      setIsPostLoginLoading(false);
-    }, 3000);
   };
 
   const handleLogout = () => {
