@@ -100,6 +100,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [uploadErrorMsg, setUploadErrorMsg] = useState<string | null>(null);
+  const [uploadSuccessMsg, setUploadSuccessMsg] = useState<string | null>(null);
 
   // ── Delete Mode ──
   const [deleteMode, setDeleteMode] = useState(false);
@@ -284,13 +285,11 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       await loadCloset();
       setAddFlow('idle');
       setAddImage(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (res.indexed === false) {
-        Alert.alert(
-          'Added with limited search',
-          "Your item was saved, but it couldn't be indexed for similarity search right now. It will still appear in your closet; matching may miss it until re-indexing succeeds.",
-        );
+        setUploadSuccessMsg("Saved! Similarity search may take a moment.");
       } else {
-        Alert.alert('Success', 'Item added to your closet!');
+        setUploadSuccessMsg('Item added to your closet!');
       }
     } catch (error) {
       setUploadErrorMsg(error instanceof Error ? error.message : 'Image upload failed');
@@ -309,7 +308,9 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   const filteredItems = useMemo(() => {
     let result = items;
     if (activeCategory !== 'All') {
-      result = result.filter(item => item.category === activeCategory);
+      result = result.filter(item =>
+        item.category?.split(',').map(t => t.trim()).includes(activeCategory)
+      );
     }
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
@@ -781,6 +782,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         </Modal>
       )}
       <ErrorToast message={uploadErrorMsg} onDismiss={() => setUploadErrorMsg(null)} />
+      <ErrorToast message={uploadSuccessMsg} variant="success" onDismiss={() => setUploadSuccessMsg(null)} />
     </SafeAreaView>
   );
 }

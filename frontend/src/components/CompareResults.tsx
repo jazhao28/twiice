@@ -22,10 +22,10 @@ interface CompareResultsProps {
 
 const getSimilarityLabel = (score: number, theme: any): { label: string; color: string } => {
   if (score >= 0.95) return { label: 'Nearly Identical', color: theme.error };
-  if (score >= 0.90) return { label: 'Very Similar', color: theme.primary };
+  if (score >= 0.90) return { label: 'Very Similar', color: theme.error };
   if (score >= 0.85) return { label: 'Similar', color: theme.primary };
   if (score >= 0.75) return { label: 'Somewhat Similar', color: theme.primary };
-  return { label: 'Slightly Similar', color: theme.confirmation };
+  return { label: 'Slightly Similar', color: theme.darkGrey };
 };
 
 export default function CompareResults({ selectedImageUrl, similarItems, onClose, onDelete }: CompareResultsProps) {
