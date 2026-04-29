@@ -51,29 +51,23 @@ def upload(current_user):
     description = request.form.get('description') or None
 
     try:
-        from storage.aws_s3 import upload_image, download_image
-        from pipeline.process_image import add_to_index
+        from storage.aws_s3 import StorageConsistencyError, upload_image
         
         image_id = uuid.uuid4().hex
         s3_key = upload_image(file, user_id, image_id, save_to_closet=save_to_closet, category=category, name=name, description=description)
         if not s3_key:
             return jsonify({"error": "S3 upload failed"}), 500
 
-        indexed = True
-        try:
-            img_bytes = download_image(s3_key)
-            add_to_index(user_id=user_id, s3_key=s3_key, image_bytes=img_bytes)
-        except Exception as index_err:
-            logger.warning("FAISS indexing failed for %s (non-fatal): %s", s3_key, index_err)
-            indexed = False
-
         return jsonify({
             "user_id": user_id,
             "image_id": image_id,
             "s3_key": s3_key,
-            "indexed": indexed,
+            "indexed": save_to_closet,
         }), 201
 
+    except StorageConsistencyError as e:
+        logger.exception("Upload consistency failure for user %s image_id %s", user_id, image_id)
+        return jsonify({"error": str(e)}), 500
     except Exception as e:
         logger.exception("Upload failed for user %s", user_id)
         return jsonify({"error": f"Upload failed: {str(e)}"}), 500
@@ -163,7 +157,6 @@ def delete(current_user):
         return jsonify({"error": "Missing image_id or s3_key"}), 400
 
     try:
-        from pipeline.process_image import remove_from_index
         from storage.aws_s3 import delete_image
         from database.supabase_client import supabase
 
@@ -186,9 +179,6 @@ def delete(current_user):
             return jsonify({"error": "Item not found or unauthorized"}), 404
 
         image_id = res.data["image_id"]
-        s3_key = res.data["s3_key"]
-
-        remove_from_index(user_id=user_id, s3_key=s3_key)
 
         if not delete_image(user_id, image_id):
             return jsonify({"error": "Delete failed"}), 500

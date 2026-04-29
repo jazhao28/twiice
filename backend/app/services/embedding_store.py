@@ -6,7 +6,7 @@ from database.supabase_client import supabase
 logger = logging.getLogger(__name__)
 
 
-def save_image_embedding(user_id: str, s3_key: str, embedding_id: int) -> dict | None:
+def save_image_embedding(user_id: str, image_id: str, embedding_id: int) -> dict | None:
     """
     Persist the FAISS embedding id onto the existing closet_items row.
     """
@@ -14,29 +14,29 @@ def save_image_embedding(user_id: str, s3_key: str, embedding_id: int) -> dict |
         supabase.table("closet_items")
         .update({"embedding_id": embedding_id})
         .eq("user_id", user_id)
-        .eq("s3_key", s3_key)
+        .eq("image_id", image_id)
         .execute()
     )
 
     if not response.data:
         logger.warning(
-            "No closet_items row found while saving embedding_id=%s for user=%s s3_key=%s",
+            "No closet_items row found while saving embedding_id=%s for user=%s image_id=%s",
             embedding_id,
             user_id,
-            s3_key,
+            image_id,
         )
         return None
 
     logger.info(
-        "Saved embedding_id=%s for user=%s s3_key=%s",
+        "Saved embedding_id=%s for user=%s image_id=%s",
         embedding_id,
         user_id,
-        s3_key,
+        image_id,
     )
     return response.data[0]
 
 
-def delete_image_embedding(user_id: str, s3_key: str) -> dict | None:
+def delete_image_embedding(user_id: str, image_id: str) -> dict | None:
     """
     Clear the FAISS embedding id from the existing closet_items row.
     """
@@ -44,17 +44,17 @@ def delete_image_embedding(user_id: str, s3_key: str) -> dict | None:
         supabase.table("closet_items")
         .update({"embedding_id": None})
         .eq("user_id", user_id)
-        .eq("s3_key", s3_key)
+        .eq("image_id", image_id)
         .execute()
     )
 
     if not response.data:
         logger.warning(
-            "No closet_items row found while clearing embedding for user=%s s3_key=%s",
+            "No closet_items row found while clearing embedding for user=%s image_id=%s",
             user_id,
-            s3_key,
+            image_id,
         )
         return None
 
-    logger.info("Cleared embedding_id for user=%s s3_key=%s", user_id, s3_key)
+    logger.info("Cleared embedding_id for user=%s image_id=%s", user_id, image_id)
     return response.data[0]
