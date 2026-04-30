@@ -42,9 +42,9 @@ Dry run:
 venv/bin/python scripts/audit_storage.py --dry-run
 ```
 
-If the output is empty and the summary reports `Orphaned S3 keys: 0`, storage is in sync.
+If the output is empty and the summary reports both `Orphaned S3 keys: 0` and `Supabase rows with missing S3 objects: 0`, storage is in sync.
 
-To remove orphaned files:
+To remove orphaned files and dangling Supabase rows:
 
 ```bash
 venv/bin/python scripts/audit_storage.py --fix

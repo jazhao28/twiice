@@ -32,15 +32,23 @@ def get_s3_dependencies():
     return BUCKET_NAME, get_s3_client
 
 
-def fetch_expected_s3_keys() -> set[str]:
+def fetch_closet_items() -> list[dict]:
     """
-    Pull all S3 object keys referenced by closet_items rows.
+    Pull closet_items rows needed for storage auditing.
     """
     supabase = get_supabase_client()
-    response = supabase.table("closet_items").select("s3_key,thumbnail_key").execute()
+    response = (
+        supabase.table("closet_items")
+        .select("image_id,user_id,s3_key,thumbnail_key")
+        .execute()
+    )
+    return response.data or []
+
+
+def extract_expected_s3_keys(rows: list[dict]) -> set[str]:
     keys: set[str] = set()
 
-    for row in response.data or []:
+    for row in rows:
         for field in ("s3_key", "thumbnail_key"):
             value = row.get(field)
             if value:
@@ -71,6 +79,31 @@ def find_orphaned_keys(expected_keys: set[str], actual_keys: list[str]) -> list[
     return sorted(set(actual_keys) - expected_keys)
 
 
+def find_rows_with_missing_s3_objects(rows: list[dict], actual_keys: list[str]) -> list[dict]:
+    actual_key_set = set(actual_keys)
+    dangling_rows: list[dict] = []
+
+    for row in rows:
+        missing_fields = []
+        for field in ("s3_key", "thumbnail_key"):
+            key = row.get(field)
+            if key and key not in actual_key_set:
+                missing_fields.append(field)
+
+        if missing_fields:
+            dangling_rows.append(
+                {
+                    "image_id": row.get("image_id"),
+                    "user_id": row.get("user_id"),
+                    "missing_fields": missing_fields,
+                    "s3_key": row.get("s3_key"),
+                    "thumbnail_key": row.get("thumbnail_key"),
+                }
+            )
+
+    return dangling_rows
+
+
 def delete_orphaned_keys(orphaned_keys: list[str]) -> int:
     if not orphaned_keys:
         return 0
@@ -82,6 +115,31 @@ def delete_orphaned_keys(orphaned_keys: list[str]) -> int:
     for key in orphaned_keys:
         s3.delete_object(Bucket=bucket_name, Key=key)
         logger.info("Deleted orphaned S3 object: %s", key)
+        deleted += 1
+
+    return deleted
+
+
+def delete_rows_with_missing_s3_objects(dangling_rows: list[dict]) -> int:
+    if not dangling_rows:
+        return 0
+
+    supabase = get_supabase_client()
+    deleted = 0
+
+    for row in dangling_rows:
+        (
+            supabase.table("closet_items")
+            .delete()
+            .eq("image_id", row["image_id"])
+            .execute()
+        )
+        logger.info(
+            "Deleted Supabase row with missing S3 objects: image_id=%s user_id=%s missing_fields=%s",
+            row["image_id"],
+            row["user_id"],
+            ",".join(row["missing_fields"]),
+        )
         deleted += 1
 
     return deleted
@@ -100,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument(
         "--fix",
         action="store_true",
-        help="Delete orphaned S3 keys from the bucket.",
+        help="Delete orphaned S3 keys and delete Supabase rows whose S3 objects are missing.",
     )
     return parser
 
@@ -112,30 +170,50 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     try:
-        expected_keys = fetch_expected_s3_keys()
+        rows = fetch_closet_items()
+        expected_keys = extract_expected_s3_keys(rows)
         actual_keys = list_bucket_keys(prefix="users/")
         orphaned_keys = find_orphaned_keys(expected_keys, actual_keys)
+        dangling_rows = find_rows_with_missing_s3_objects(rows, actual_keys)
     except (ClientError, BotoCoreError, Exception) as exc:
         logger.error("Storage audit failed: %s", exc)
         return 1
 
+    logger.info("Supabase closet_items rows: %d", len(rows))
     logger.info("Supabase referenced keys: %d", len(expected_keys))
     logger.info("S3 keys under users/: %d", len(actual_keys))
     logger.info("Orphaned S3 keys: %d", len(orphaned_keys))
+    logger.info("Supabase rows with missing S3 objects: %d", len(dangling_rows))
 
     if orphaned_keys:
+        print("Orphaned S3 keys:")
         for key in orphaned_keys:
             print(key)
 
+    if dangling_rows:
+        print("Supabase rows with missing S3 objects:")
+        for row in dangling_rows:
+            print(
+                "image_id={image_id} user_id={user_id} missing={missing}".format(
+                    image_id=row["image_id"],
+                    user_id=row["user_id"],
+                    missing=",".join(row["missing_fields"]),
+                )
+            )
+
     if args.fix:
         try:
-            deleted = delete_orphaned_keys(orphaned_keys)
+            deleted_orphaned = delete_orphaned_keys(orphaned_keys)
+            deleted_rows = delete_rows_with_missing_s3_objects(dangling_rows)
         except (ClientError, BotoCoreError, Exception) as exc:
-            logger.error("Failed while deleting orphaned keys: %s", exc)
+            logger.error("Failed while applying storage fixes: %s", exc)
             return 1
-        logger.info("Deleted orphaned S3 keys: %d", deleted)
+        logger.info("Deleted orphaned S3 keys: %d", deleted_orphaned)
+        logger.info("Deleted Supabase rows with missing S3 objects: %d", deleted_rows)
     else:
-        logger.info("Dry run only. Re-run with --fix to delete orphaned objects.")
+        logger.info(
+            "Dry run only. Re-run with --fix to delete orphaned S3 objects and dangling Supabase rows."
+        )
 
     return 0
 
