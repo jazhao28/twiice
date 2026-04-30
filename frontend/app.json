@@ -21,6 +21,16 @@
           "Default"
         ]
       },
+      "infoPlist": {
+          "NSCameraUsageDescription": "Twiice needs camera access to capture clothing photos.",
+          "NSMicrophoneUsageDescription": "Twiice needs microphone access for video recording.",
+          "ITSAppUsesNonExemptEncryption": false,
+          "NSAppTransportSecurity": {
+                    "NSAllowsArbitraryLoads": true,
+                    "NSAllowsLocalNetworking": true
+                  }
+
+          },
       "appleTeamId": "P438329H38"
     },
     "android": {
