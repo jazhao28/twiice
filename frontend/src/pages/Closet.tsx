@@ -4,6 +4,7 @@ import {
   ActivityIndicator, StyleSheet, RefreshControl, Modal,
   TextInput, ScrollView, Dimensions, Animated, Platform,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -27,6 +28,41 @@ const CELL_SIZE = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (NUM_COLS - 1)) 
 
 const PAGE_SIZE = 30;
 
+function SkeletonGrid({ theme }: { theme: any }) {
+  const pulse = useRef(new Animated.Value(0.4)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.4, duration: 700, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  return (
+    <View style={{ paddingHorizontal: GRID_PADDING }}>
+      {[0, 1, 2, 3].map(row => (
+        <View key={row} style={{ flexDirection: 'row', gap: GRID_GAP, marginBottom: GRID_GAP }}>
+          {[0, 1, 2].map(col => (
+            <Animated.View
+              key={col}
+              style={{
+                width: CELL_SIZE,
+                height: CELL_SIZE,
+                backgroundColor: theme.backgroundMuted,
+                borderRadius: 4,
+                opacity: pulse,
+              }}
+            />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const FILTER_CATS = ['All', 'Tops', 'Pants', 'Shorts', 'Dresses', 'Skirts', 'Jackets', 'Sweaters', 'Shoes', 'Accessories', 'Other'];
 
 interface ClosetProps {
@@ -38,6 +74,8 @@ interface ClosetProps {
 interface SimilarItem {
   s3_key: string;
   url: string;
+  thumbnail_url?: string;
+  name?: string;
   score: number;
 }
 
@@ -62,6 +100,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [uploadErrorMsg, setUploadErrorMsg] = useState<string | null>(null);
+  const [uploadSuccessMsg, setUploadSuccessMsg] = useState<string | null>(null);
 
   // ── Delete Mode ──
   const [deleteMode, setDeleteMode] = useState(false);
@@ -87,6 +126,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   }, []);
 
   const toggleTag = useCallback((tag: string) => {
+    Haptics.selectionAsync();
     const opacity = getTagOpacity(tag);
     Animated.sequence([
       Animated.timing(opacity, { toValue: 0.55, duration: 90, useNativeDriver: true }),
@@ -142,7 +182,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         .map(r => {
           const other = closetByKey[r.id];
           if (!other) return null;
-          return { s3_key: other.s3_key, url: other.url, score: r.score };
+          return { s3_key: other.s3_key, url: other.url, thumbnail_url: other.thumbnail_url, name: other.name, score: r.score };
         })
         .filter((x): x is SimilarItem => x !== null);
       similar.sort((a, b) => b.score - a.score);
@@ -245,16 +285,14 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       await loadCloset();
       setAddFlow('idle');
       setAddImage(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (res.indexed === false) {
-        Alert.alert(
-          'Added with limited search',
-          "Your item was saved, but it couldn't be indexed for similarity search right now. It will still appear in your closet; matching may miss it until re-indexing succeeds.",
-        );
+        setUploadSuccessMsg("Saved! Similarity search may take a moment.");
       } else {
-        Alert.alert('Success', 'Item added to your closet!');
+        setUploadSuccessMsg('Item added to your closet!');
       }
     } catch (error) {
-      setUploadErrorMsg('Image Upload Failure');
+      setUploadErrorMsg(error instanceof Error ? error.message : 'Image upload failed');
     } finally {
       setUploading(false);
     }
@@ -270,7 +308,9 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
   const filteredItems = useMemo(() => {
     let result = items;
     if (activeCategory !== 'All') {
-      result = result.filter(item => item.category === activeCategory);
+      result = result.filter(item =>
+        item.category?.split(',').map(t => t.trim()).includes(activeCategory)
+      );
     }
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
@@ -323,10 +363,12 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
   if (loading) {
     return (
-      <View style={[styles.container, styles.centred]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={styles.loadingText}>Loading your closet</Text>
-      </View>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={[styles.header, { marginTop: Math.max(0, layout.marginTop - 0) }]}>
+          <Text style={styles.title}>Closet</Text>
+        </View>
+        <SkeletonGrid theme={theme} />
+      </SafeAreaView>
     );
   }
 
@@ -575,7 +617,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
                 <TouchableOpacity
                   key={cat}
                   style={[styles.filterChip, active && styles.filterChipActive]}
-                  onPress={() => setActiveCategory(cat)}
+                  onPress={() => { Haptics.selectionAsync(); setActiveCategory(cat); }}
                   activeOpacity={1}
                 >
                   <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
@@ -607,7 +649,21 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
             onEndReachedThreshold={0.5}
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <Text style={styles.emptyTitle}>No Items</Text>
+                <Text style={styles.emptyTitle}>
+                  {activeCategory !== 'All' || searchQuery.trim() ? 'No items found' : 'Your closet is empty'}
+                </Text>
+                {activeCategory === 'All' && !searchQuery.trim() ? (
+                  <>
+                    <Text style={styles.emptySubtitle}>Add your first item to get started</Text>
+                    <TouchableOpacity
+                      style={styles.emptyCtaBtn}
+                      onPress={openAddCamera}
+                      activeOpacity={1}
+                    >
+                      <Text style={styles.emptyCtaBtnText}>Add Item</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : null}
               </View>
             }
             ListFooterComponent={
@@ -704,6 +760,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
                 <TouchableOpacity
                   style={[styles.confirmBtn, styles.confirmBtnYes]}
                   onPress={async () => {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
                     const target = confirmDeleteItem;
                     setConfirmDeleteItem(null);
                     try {
@@ -725,6 +782,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
         </Modal>
       )}
       <ErrorToast message={uploadErrorMsg} onDismiss={() => setUploadErrorMsg(null)} />
+      <ErrorToast message={uploadSuccessMsg} variant="success" onDismiss={() => setUploadSuccessMsg(null)} />
     </SafeAreaView>
   );
 }
@@ -812,7 +870,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
 
   loadingText: {
-    marginTop: 16,
+    marginTop: spacing.md,
     fontSize: 14,
     color: theme.darkGrey,
     fontFamily: fonts.medium,
@@ -974,9 +1032,30 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   emptyTitle: {
     fontSize: 24,
     fontFamily: fonts.bold,
-    color: '#999999', // From screenshot
+    color: '#999999',
     lineHeight: 28,
     textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: theme.darkGrey,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  emptyCtaBtn: {
+    marginTop: 24,
+    paddingHorizontal: 40,
+    paddingVertical: 14,
+    backgroundColor: theme.primary,
+    borderRadius: 14,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.primaryDark,
+  },
+  emptyCtaBtnText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
   },
   retryBtn: {
     marginTop: layout.sectionGap,

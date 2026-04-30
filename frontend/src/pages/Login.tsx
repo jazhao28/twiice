@@ -96,17 +96,12 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           onError={handleError}
           text="Log in with Apple"
         />
-        <TouchableOpacity style={styles.createAccountBtn} activeOpacity={1}>
-          <Text style={styles.createAccountText}>Create an account</Text>
-        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
-const BUTTON_WIDTH = 354;
-
-const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
+const getStyles = (theme: any, _isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,
@@ -142,26 +137,5 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 36,
     gap: 12,
-  },
-  createAccountBtn: {
-    width: BUTTON_WIDTH,
-    minHeight: 56,
-    borderRadius: 10,
-    backgroundColor: theme.backgroundMuted,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    borderBottomWidth: 4,
-    borderBottomColor: theme.cardBorder,
-  },
-  createAccountText: {
-    fontFamily: fonts.medium,
-    fontSize: 14,
-    lineHeight: 20,
-    color: theme.primary,
-    textAlign: 'center',
-    includeFontPadding: false,
   },
 });

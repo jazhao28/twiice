@@ -2,12 +2,14 @@ import React from 'react';
 import { View, Text, ScrollView, Image, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from './Button';
-import { colors, fonts } from '../theme';
+import { colors, fonts, layout, spacing } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 
 interface SimilarItem {
   s3_key: string;
   url: string;
+  thumbnail_url?: string;
+  name?: string;
   score: number;
 }
 
@@ -20,10 +22,10 @@ interface CompareResultsProps {
 
 const getSimilarityLabel = (score: number, theme: any): { label: string; color: string } => {
   if (score >= 0.95) return { label: 'Nearly Identical', color: theme.error };
-  if (score >= 0.90) return { label: 'Very Similar', color: theme.primary };
+  if (score >= 0.90) return { label: 'Very Similar', color: theme.error };
   if (score >= 0.85) return { label: 'Similar', color: theme.primary };
   if (score >= 0.75) return { label: 'Somewhat Similar', color: theme.primary };
-  return { label: 'Slightly Similar', color: theme.confirmation };
+  return { label: 'Slightly Similar', color: theme.darkGrey };
 };
 
 export default function CompareResults({ selectedImageUrl, similarItems, onClose, onDelete }: CompareResultsProps) {
@@ -31,6 +33,7 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
   const styles = getStyles(theme, isDark);
   return (
     <View style={styles.container}>
+      <View style={styles.dragHandle} />
       <SafeAreaView edges={['top']} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
@@ -62,18 +65,24 @@ export default function CompareResults({ selectedImageUrl, similarItems, onClose
           {similarItems.length > 0 ? (
             <View style={styles.similarItemsContainer}>
               <Text style={styles.sectionTitle}>Best Matches</Text>
-              {similarItems.map((item) => {
+              {similarItems.map((item, index) => {
                 const { label, color } = getSimilarityLabel(item.score, theme);
                 return (
-                  <View key={item.s3_key} style={styles.similarItemCard}>
+                  <View key={item.s3_key} style={[styles.similarItemCard, index === 0 && styles.topMatchCard]}>
                     <View style={styles.similarItemImage}>
-                      <Image 
-                        source={{ uri: item.url }} 
-                        style={styles.image} 
+                      <Image
+                        source={{ uri: item.thumbnail_url || item.url }}
+                        style={styles.image}
                         resizeMode="cover"
                       />
                     </View>
                     <View style={styles.similarItemInfo}>
+                      {index === 0 && (
+                        <Text style={styles.topMatchBadge}>Top Match</Text>
+                      )}
+                      {item.name ? (
+                        <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
+                      ) : null}
                       <Text style={[styles.similarityLabel, { color }]}>{label}</Text>
                       <Text style={styles.similarityPercentage}>
                         {Math.round(item.score * 100)}% match
@@ -112,17 +121,26 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     flex: 1,
     backgroundColor: theme.background,
   },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.lightGrey,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 4,
+  },
   flex: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-    paddingBottom: 40,
+    paddingHorizontal: layout.marginHorizontal,
+    paddingVertical: spacing.xl,
+    paddingBottom: spacing.xl + spacing.sm,
   },
   header: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: spacing.xl,
   },
   imagePreview: {
     width: 260,
@@ -162,7 +180,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     fontFamily: fonts.regular,
     color: theme.darkGrey,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.sm,
     lineHeight: 24,
   },
   similarItemsContainer: {
@@ -172,7 +190,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     fontSize: 20,
     fontFamily: fonts.bold,
     color: theme.textPrimary,
-    marginBottom: 20,
+    marginBottom: layout.sectionGap,
   },
   similarItemCard: {
     backgroundColor: theme.backgroundMuted,
@@ -183,6 +201,28 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1.5,
     borderColor: theme.cardBorder,
+  },
+  topMatchCard: {
+    borderColor: theme.primary,
+    borderWidth: 2,
+  },
+  topMatchBadge: {
+    fontSize: 11,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
+    backgroundColor: theme.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 100,
+    alignSelf: 'flex-start',
+    marginBottom: 6,
+    overflow: 'hidden',
+  },
+  itemName: {
+    fontSize: 15,
+    fontFamily: fonts.bold,
+    color: theme.textPrimary,
+    marginBottom: 4,
   },
   similarItemImage: {
     width: 100,
@@ -207,18 +247,18 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     color: theme.darkGrey,
   },
   emptyCard: {
-    backgroundColor: theme.primary,
+    backgroundColor: theme.backgroundMuted,
     borderRadius: 24,
     padding: 40,
     alignItems: 'center',
     marginBottom: 20,
     borderWidth: 2,
-    borderColor: theme.primary,
+    borderColor: theme.cardBorder,
   },
   emptyTitle: {
     fontSize: 22,
     fontFamily: fonts.bold,
-    color: theme.primary,
+    color: theme.textPrimary,
     marginBottom: 12,
   },
   emptySubtitle: {

@@ -11,9 +11,10 @@ interface ErrorToastProps {
   message: string | null;
   onDismiss?: () => void;
   duration?: number; // ms before auto-dismiss, default 3500
+  variant?: 'error' | 'success';
 }
 
-export default function ErrorToast({ message, onDismiss, duration = 3500 }: ErrorToastProps) {
+export default function ErrorToast({ message, onDismiss, duration = 3500, variant = 'error' }: ErrorToastProps) {
   const { theme, isDark } = useTheme();
   const styles = getStyles(theme, isDark);
   const opacity = useRef(new Animated.Value(0)).current;
@@ -39,8 +40,10 @@ export default function ErrorToast({ message, onDismiss, duration = 3500 }: Erro
 
   if (!message) return null;
 
+  const bgColor = variant === 'success' ? theme.confirmation : '#B50303';
+
   return (
-    <Animated.View style={[styles.toast, { bottom: TOAST_BOTTOM, opacity }]}>
+    <Animated.View style={[styles.toast, { bottom: TOAST_BOTTOM, opacity, backgroundColor: bgColor }]}>
       <Text style={styles.text}>{message}</Text>
     </Animated.View>
   );
@@ -53,7 +56,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     width: SCREEN_WIDTH - 40, // 354 equivalent
     height: 80,
     borderRadius: 100,
-    backgroundColor: '#B50303',
+    backgroundColor: '#B50303', // overridden inline per variant
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
