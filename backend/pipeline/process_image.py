@@ -111,7 +111,12 @@ def remove_from_index(user_id: str, image_id: str, clear_db_embedding: bool = Tr
     logger.info("Removed image %s from index for user %s", image_id, user_id)
     return True
 
-def process_image(user_id: str, image_bytes: bytes, k: int = 5) -> Dict[str, Any]:
+def process_image(
+    user_id: str,
+    image_bytes: bytes,
+    k: int = 5,
+    min_score: float = 0.20,
+) -> Dict[str, Any]:
     """
     Compare pipeline: image bytes → similarity service → per-user FAISS search → results
 
@@ -130,6 +135,7 @@ def process_image(user_id: str, image_bytes: bytes, k: int = 5) -> Dict[str, Any
         image_bytes=image_bytes,
         text=None,
         k=k,
+        min_score=min_score,
     )
 
     results: List[Dict[str, Any]] = []

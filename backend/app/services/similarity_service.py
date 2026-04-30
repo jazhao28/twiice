@@ -33,6 +33,7 @@ def find_similar_items(
     text: Optional[str] = None,
     k: int = 5,
     alpha: float = 0.5,
+    min_score: float = 0.20,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Core similarity function.
@@ -42,8 +43,9 @@ def find_similar_items(
     - text-only search
     - multimodal (image + text)
 
-    Returns:
-        (embedding_ids, similarity_scores)
+    Fetches extra candidates from FAISS so that after min_score filtering
+    we still return up to k results. Items with cosine similarity below
+    min_score are excluded — they are genuinely dissimilar.
     """
 
     if image_bytes is None and text is None:
@@ -62,10 +64,16 @@ def find_similar_items(
     # Combine if both exist
     query_vector = combine_embeddings(image_emb, text_emb, alpha=alpha)
 
-    # Query ANN index
-    ids, scores = ann_manager.query(query_vector, user_id=user_id, k=k)
+    # Over-fetch so filtering doesn't shrink results below k
+    k_fetch = k * 2
+    ids, scores = ann_manager.query(query_vector, user_id=user_id, k=k_fetch)
 
-    return ids, scores
+    # Drop items below the similarity floor
+    if min_score > 0 and len(scores) > 0:
+        mask = scores >= min_score
+        ids, scores = ids[mask], scores[mask]
+
+    return ids[:k], scores[:k]
 
 
 def add_item_embedding(
