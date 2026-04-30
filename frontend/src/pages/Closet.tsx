@@ -177,14 +177,14 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       if (!token) return;
       const response = await compareImages(item.url, token, items.length);
       const closetByKey = Object.fromEntries(items.map(i => [i.s3_key, i]));
-      const similar: SimilarItem[] = response.results
+      const similar = response.results
         .filter(r => r.id !== item.s3_key && r.score >= 0.7)
-        .map(r => {
+        .reduce<SimilarItem[]>((acc, r) => {
           const other = closetByKey[r.id];
-          if (!other) return null;
-          return { s3_key: other.s3_key, url: other.url, thumbnail_url: other.thumbnail_url, name: other.name, score: r.score };
-        })
-        .filter((x): x is SimilarItem => x !== null);
+          if (!other) return acc;
+          acc.push({ s3_key: other.s3_key, url: other.url, thumbnail_url: other.thumbnail_url, name: other.name, score: r.score });
+          return acc;
+        }, []);
       similar.sort((a, b) => b.score - a.score);
       setSimilarItems(similar);
       setShowResults(true);
