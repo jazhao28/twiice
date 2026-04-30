@@ -13,3 +13,5 @@ Pillow
 # open_clip_torch
 faiss-cpu
 supabase
+pytest
+rembg

@@ -100,6 +100,13 @@ def compare(current_user):
     except ValueError:
         return jsonify({"error": "k must be an integer"}), 400
 
+    try:
+        min_score = float(request.args.get("min_score", "0.20"))
+        if not 0.0 <= min_score <= 1.0:
+            return jsonify({"error": "min_score must be between 0 and 1"}), 400
+    except ValueError:
+        return jsonify({"error": "min_score must be a number"}), 400
+
     img_bytes = None
 
     if "file" in request.files:
@@ -132,7 +139,7 @@ def compare(current_user):
 
     try:
         from pipeline.process_image import process_image
-        out = process_image(user_id=user_id, image_bytes=img_bytes, k=k)
+        out = process_image(user_id=user_id, image_bytes=img_bytes, k=k, min_score=min_score)
         return jsonify({"results": out.get("results", [])}), 200
 
     except ValueError as e:
