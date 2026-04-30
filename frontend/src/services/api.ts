@@ -217,40 +217,52 @@ function blobToBase64(blob: Blob): Promise<string> {
  *    React Native's native layer can read local file:// URIs in FormData.
  */
 export const compareImages = async (imageUri: string, accessToken: string, k: number = 10): Promise<CompareResponse> => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+
   const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
   let body: string | FormData;
 
-  if (imageUri.startsWith('http://') || imageUri.startsWith('https://')) {
-    // Remote URL — download bytes and send as base64 JSON
-    const imgRes = await fetch(imageUri);
-    if (!imgRes.ok) throw new Error('Failed to download image for comparison');
-    const blob = await imgRes.blob();
-    const base64 = await blobToBase64(blob);
-    body = JSON.stringify({ image_base64: base64, filename: 'query.jpg' });
-    headers['Content-Type'] = 'application/json';
-  } else {
-    // Local URI — React Native can stream local files via FormData
-    const formData = new FormData();
-    const filename = imageUri.split('/').pop() || 'image.jpg';
-    const ext = filename.split('.').pop()?.toLowerCase();
-    // @ts-ignore — React Native FormData accepts { uri, type, name }
-    formData.append('file', { uri: imageUri, type: ext === 'png' ? 'image/png' : 'image/jpeg', name: filename });
-    body = formData;
-    // Fetch sets the boundary automatically if Content-Type is omitted for FormData
+  try {
+    if (imageUri.startsWith('http://') || imageUri.startsWith('https://')) {
+      // Remote URL — download bytes and send as base64 JSON
+      const imgRes = await fetch(imageUri, { signal: controller.signal });
+      if (!imgRes.ok) throw new Error('Failed to download image for comparison');
+      const blob = await imgRes.blob();
+      const base64 = await blobToBase64(blob);
+      body = JSON.stringify({ image_base64: base64, filename: 'query.jpg' });
+      headers['Content-Type'] = 'application/json';
+    } else {
+      // Local URI — React Native can stream local files via FormData
+      const formData = new FormData();
+      const filename = imageUri.split('/').pop() || 'image.jpg';
+      const ext = filename.split('.').pop()?.toLowerCase();
+      // @ts-ignore — React Native FormData accepts { uri, type, name }
+      formData.append('file', { uri: imageUri, type: ext === 'png' ? 'image/png' : 'image/jpeg', name: filename });
+      body = formData;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/compare?k=${k}`, {
+      method: 'POST',
+      headers,
+      body,
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const error: ErrorResponse = await response.json();
+      throw new Error(error.error || 'Comparison failed');
+    }
+
+    return response.json();
+  } catch (error: any) {
+    if (error.name === 'AbortError') {
+      throw new Error('Request timed out. Check your connection.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-
-  const response = await fetch(`${API_BASE_URL}/compare?k=${k}`, {
-    method: 'POST',
-    headers,
-    body,
-  });
-
-  if (!response.ok) {
-    const error: ErrorResponse = await response.json();
-    throw new Error(error.error || 'Comparison failed');
-  }
-
-  return response.json();
 };
 
 // ============================================================================

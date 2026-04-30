@@ -462,12 +462,18 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
               </>
             ) : (
               <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
-                <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]} />
+                <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall, styles.matchedItemThumbEmpty]}>
+                  <Ionicons
+                    name={flowState === 'error' ? 'alert-circle-outline' : 'search-outline'}
+                    size={48}
+                    color={flowState === 'error' ? theme.error : theme.darkGrey}
+                  />
+                </View>
                 <View style={styles.matchedItemTextSpacer} />
-                <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
+                <Text style={[styles.matchedItemName, flowState === 'error' && { color: theme.error }]} numberOfLines={2} ellipsizeMode="tail">
                   {flowState === 'error' ? 'Something went wrong' : 'No Match Found'}
                 </Text>
-                <Text style={styles.matchedItemScore}>
+                <Text style={[styles.matchedItemScore, flowState === 'error' && { color: theme.error, fontSize: 13, opacity: 0.8 }]}>
                   {flowState === 'error' && errorMessage ? errorMessage : '0% match'}
                 </Text>
               </View>
@@ -510,7 +516,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     );
   }
 
-  return null;
+  return <View style={styles.container} />;
 }
 
 const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
@@ -898,6 +904,10 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   matchedItemThumbCompact: {
     height: Math.round(MATCH_SLIDE_HEIGHT_CAROUSEL * 0.70),
+  },
+  matchedItemThumbEmpty: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   matchedItemCarousel: {
     width: MATCH_CAROUSEL_WIDTH,
