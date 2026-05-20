@@ -176,9 +176,9 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       const token = accessToken || await getAccessToken();
       if (!token) return;
       const response = await compareImages(item.url, token, items.length);
-      const closetByKey = Object.fromEntries(items.map(i => [i.s3_key, i]));
+      const closetByKey = Object.fromEntries(items.map(i => [i.image_id, i]));
       const similar = response.results
-        .filter(r => r.id !== item.s3_key && r.score >= 0.7)
+        .filter(r => r.id !== item.image_id && r.score >= 0.7)
         .reduce<SimilarItem[]>((acc, r) => {
           const other = closetByKey[r.id];
           if (!other) return acc;
