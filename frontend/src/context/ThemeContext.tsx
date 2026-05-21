@@ -25,7 +25,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    // Load saved preference
     const loadTheme = async () => {
       try {
         const savedTheme = await SecureStore.getItemAsync(THEME_STORAGE_KEY);

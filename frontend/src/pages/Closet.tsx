@@ -264,7 +264,10 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     if (!cameraRef.current) return;
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: 1.0 });
-      if (photo?.uri) { setAddImage(photo.uri); setAddFlow('preview'); }
+      if (photo?.uri) {
+        setAddImage(photo.uri);
+        setAddFlow('preview');
+      }
     } catch { Alert.alert('Error', 'Failed to take picture'); }
   }, []);
 
@@ -374,13 +377,13 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
 
   if (loadError) {
     return (
-      <View style={[styles.container, styles.centred]}>
+      <SafeAreaView style={[styles.container, styles.centred]} edges={['top']}>
         <Text style={styles.emptyTitle}>Couldn't load closet</Text>
         <Text style={{ fontSize: 14, color: '#999', marginTop: 8 }}>{loadError}</Text>
         <TouchableOpacity style={styles.retryBtn} onPress={() => { setLoading(true); loadCloset(); }}>
           <Text style={styles.retryText}>Retry</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
@@ -1074,7 +1077,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   // ── Comparing overlay ──
   comparingOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: theme.overlay,
     justifyContent: 'center', alignItems: 'center',
   },
   comparingContent: { alignItems: 'center' },
