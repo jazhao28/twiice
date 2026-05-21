@@ -1,0 +1,28 @@
+# Don't ship the local Python venv (huge, wrong platform)
+oc/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Don't ship secrets or local config
+.env
+.env.local
+
+# Don't ship FAISS-era index files (now orphaned)
+data/ann_indices/
+
+# Don't ship local test fixtures
+uploads/
+tests/
+
+# Misc dev artifacts
+.DS_Store
+*.log
+.git/
+.github/
+.idea/
+.vscode/

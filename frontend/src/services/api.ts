@@ -48,7 +48,7 @@ export interface ErrorResponse {
 }
 
 export interface CompareResult {
-  id: string;    // s3_key of the matching closet item
+  id: string;    // image_id of the matching closet item
   score: number; // cosine similarity 0–1
 }
 

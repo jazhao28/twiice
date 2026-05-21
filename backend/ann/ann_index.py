@@ -1,364 +1,181 @@
 """
-Per-user ANN index using FAISS FlatIP (exact inner-product) for clothing
-similarity search.
+pgvector-backed similarity search.
 
-Supports mixed queries: both CLIP image embeddings and CLIP text embeddings
-live in the same 512-dimensional vector space, so they can be added and
-queried interchangeably. A text query like "red dress" will find visually
-similar image embeddings, and vice versa.
+Embeddings live in the `embedding` column on closet_items; per-user scoping
+is a `where user_id = %s` filter instead of a separate index per user.
 
-Uses IndexFlatIP (brute-force inner product) instead of HNSW because per-user
-closets are small enough that exact search is fast, and FlatIP supports hard
-deletion via remove_ids().
+Connects to Postgres via DATABASE_URL (use the Supabase transaction-mode
+pooler — port 6543 — so the connection count stays sane on Cloud Run).
 """
 
-import faiss
-import json
-import numpy as np
+import logging
 import os
-import threading
-import time
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
+
+import numpy as np
+from pgvector.psycopg import register_vector
+from psycopg_pool import ConnectionPool
 
 
-# Default CLIP ViT-B/32 output dimension
+logger = logging.getLogger(__name__)
+
 DEFAULT_DIMENSION = 512
 DEFAULT_MODEL_ID = "clip_vit_b32_openai"
 
+_pool: Optional[ConnectionPool] = None
 
-class UserIndex:
+
+def _get_pool() -> ConnectionPool:
+    global _pool
+    if _pool is None:
+        conninfo = os.environ.get("DATABASE_URL")
+        if not conninfo:
+            raise RuntimeError(
+                "DATABASE_URL is not set. Use the Supabase transaction pooler URI "
+                "(port 6543) from Project Settings → Database."
+            )
+        _pool = ConnectionPool(
+            conninfo=conninfo,
+            min_size=1,
+            max_size=int(os.environ.get("PG_POOL_MAX", "3")),
+            kwargs={"autocommit": True},
+            configure=lambda conn: register_vector(conn),
+        )
+    return _pool
+
+
+class PgVectorIndex:
     """
-    Flat inner-product index that each user has.
+    Thin wrapper around closet_items.embedding for similarity search.
 
-    Stores both image and text embeddings in the same FAISS index
-    (CLIP maps both modalities to the same vector space).
-
-    Each index has a companion .meta.json file tracking version,
-    model info, and timestamps for safe rebuilds.
-
-    Uses IndexFlatIP for exact search with hard-delete support.
-    """
-
-    def __init__(
-        self,
-        user_id: int,
-        index_path: str,
-        dimension: int = DEFAULT_DIMENSION,
-        model_id: str = DEFAULT_MODEL_ID,
-    ):
-        self.user_id = user_id
-        self.index_path = index_path
-        self._meta_path = _meta_path_for(index_path)
-        self.dimension = dimension
-        self.model_id = model_id
-
-        self._lock = threading.RLock()
-        self._version = 0
-
-        if not self._load_index():
-            self._init_index()
-            self._version = 1
-
-    # ── Index lifecycle ──────────────────────────────────────────
-
-    def _init_index(self):
-        """Initialize a fresh FlatIP index with inner-product metric."""
-        base_index = faiss.IndexFlatIP(self.dimension)
-        self.index = faiss.IndexIDMap(base_index)
-
-    def _load_index(self) -> bool:
-        """Load index + metadata from disk. Returns False if missing or incompatible."""
-        if not os.path.exists(self.index_path):
-            return False
-
-        meta = self._read_meta()
-        if meta is not None:
-            # Reject if dimension or model changed (caller should rebuild)
-            if meta.get("dimension") != self.dimension:
-                return False
-            if meta.get("model_id") != self.model_id:
-                return False
-            # Reject legacy HNSW indexes — require FlatIP
-            if meta.get("index_type") != "flat_ip":
-                return False
-            self._version = meta.get("version", 1)
-
-        try:
-            self.index = faiss.read_index(self.index_path)
-        except Exception:
-            return False
-        return True
-
-    def save_index(self):
-        """Persist index and metadata to disk."""
-        os.makedirs(os.path.dirname(self.index_path) or ".", exist_ok=True)
-        faiss.write_index(self.index, self.index_path)
-        self._write_meta()
-
-    def rebuild_index(self, new_ids: List[int], new_vectors: np.ndarray):
-        """
-        Atomically replace the index contents.
-
-        Builds a new index in memory, writes to a temp file, then renames
-        over the old file so readers never see a half-written index.
-        Used when the embedding model changes and all vectors need re-encoding.
-        """
-        with self._lock:
-            # Build new index in memory
-            self._init_index()
-            vectors = self._normalize(new_vectors)
-            ids = np.array(new_ids, dtype=np.int64)
-            self.index.add_with_ids(vectors, ids)
-
-            # Atomic swap: write to .tmp then rename
-            tmp_path = self.index_path + ".tmp"
-            os.makedirs(os.path.dirname(self.index_path) or ".", exist_ok=True)
-            faiss.write_index(self.index, tmp_path)
-            os.replace(tmp_path, self.index_path)
-
-            self._version += 1
-            self._write_meta()
-
-    # ── Metadata ─────────────────────────────────────────────────
-
-    def _read_meta(self) -> Optional[dict]:
-        if not os.path.exists(self._meta_path):
-            return None
-        with open(self._meta_path, "r") as f:
-            return json.load(f)
-
-    def _write_meta(self):
-        meta = {
-            "version": self._version,
-            "dimension": self.dimension,
-            "model_id": self.model_id,
-            "index_type": "flat_ip",
-            "embedding_count": self.size,
-            "updated_at": time.time(),
-        }
-        # Read created_at from existing meta if present
-        existing = self._read_meta()
-        if existing and "created_at" in existing:
-            meta["created_at"] = existing["created_at"]
-        else:
-            meta["created_at"] = meta["updated_at"]
-
-        with open(self._meta_path, "w") as f:
-            json.dump(meta, f, indent=2)
-
-    @property
-    def version(self) -> int:
-        return self._version
-
-    # ── Core operations ──────────────────────────────────────────
-
-    def _normalize(self, vectors: np.ndarray) -> np.ndarray:
-        """L2-normalize vectors for cosine similarity via inner product."""
-        vectors = np.ascontiguousarray(vectors, dtype=np.float32)
-        if vectors.ndim == 1:
-            vectors = vectors.reshape(1, -1)
-        faiss.normalize_L2(vectors)
-        return vectors
-
-    def add_embedding(self, embedding_id: int, vector: np.ndarray):
-        """Add a single embedding (image or text) to the index."""
-        with self._lock:
-            vector = self._normalize(vector)
-            ids = np.array([embedding_id], dtype=np.int64)
-            self.index.add_with_ids(vector, ids)
-            self.save_index()
-
-    def add_embeddings_batch(
-        self,
-        embedding_ids: List[int],
-        vectors: np.ndarray,
-    ):
-        """Add multiple embeddings at once (more efficient than one-by-one)."""
-        with self._lock:
-            vectors = self._normalize(vectors)
-            ids = np.array(embedding_ids, dtype=np.int64)
-            self.index.add_with_ids(vectors, ids)
-            self.save_index()
-
-    def query(self, vector: np.ndarray, k: int = 5) -> Tuple[np.ndarray, np.ndarray]:
-        """
-        Find k most similar items in this user's closet.
-
-        Works for both image and text query vectors — CLIP places them in
-        the same space, so a text query finds similar images and vice versa.
-
-        Returns:
-            (embedding_ids, similarity_scores) — most similar first.
-        """
-        with self._lock:
-            vector = self._normalize(vector)
-            k = min(k, self.index.ntotal)
-
-            if k == 0:
-                return np.array([], dtype=np.int64), np.array([], dtype=np.float32)
-
-            similarities, ids = self.index.search(vector, k)
-
-            # Filter out -1 sentinel values (FAISS returns -1 when fewer results than k)
-            mask = ids[0] != -1
-            return ids[0][mask], similarities[0][mask]
-
-    def delete_embedding(self, embedding_id: int):
-        """
-        Hard-delete an embedding from the index.
-
-        Physically removes the vector via IndexIDMap.remove_ids().
-        No-op if the embedding_id was never added to this index.
-        """
-        with self._lock:
-            id_array = np.array([embedding_id], dtype=np.int64)
-            removed = self.index.remove_ids(id_array)
-            if removed > 0:
-                self.save_index()
-
-    @property
-    def size(self) -> int:
-        """Number of embeddings in the index."""
-        return self.index.ntotal
-
-    @property
-    def deleted_count(self) -> int:
-        """Always 0 — FlatIP uses hard deletes, no tombstones."""
-        return 0
-
-    def close(self):
-        pass
-
-
-class PerUserIndexManager:
-    """
-    Manages multiple per-user FAISS indexes.
-
-    Handles lazy loading, caching, and routing of add/query/rebuild
-    operations to the correct user's index.
+    Cosine similarity = 1 - (embedding <=> query). Since CLIP vectors are
+    L2-normalized on the way in, this matches what FAISS IndexFlatIP returned.
     """
 
     def __init__(
         self,
-        base_path: str,
         dimension: int = DEFAULT_DIMENSION,
         model_id: str = DEFAULT_MODEL_ID,
     ):
-        self.base_path = base_path
         self.dimension = dimension
         self.model_id = model_id
-        # Cache of loaded UserIndex instances, keyed by user_id
-        self._indexes: Dict[int, UserIndex] = {}
-        # Lock to protect access to the _indexes cache
-        self._lock = threading.RLock()
 
-    def _get_index_path(self, user_id: int) -> str:
-        return os.path.join(self.base_path, f"user_{user_id}.index")
+    # ── Writes ───────────────────────────────────────────────────
 
-    def _get_or_create_index(self, user_id: int) -> UserIndex:
-        with self._lock:
-            if user_id not in self._indexes:
-                self._indexes[user_id] = UserIndex(
-                    user_id=user_id,
-                    index_path=self._get_index_path(user_id),
-                    dimension=self.dimension,
-                    model_id=self.model_id,
+    def add(self, user_id: str, image_id: str, vector: np.ndarray) -> None:
+        vec = self._prepare(vector)
+        with _get_pool().connection() as conn:
+            result = conn.execute(
+                """
+                update closet_items
+                   set embedding = %s,
+                       embedding_model = %s,
+                       embedding_updated_at = now()
+                 where user_id = %s and image_id = %s
+                """,
+                (vec, self.model_id, user_id, image_id),
+            )
+            if result.rowcount == 0:
+                raise LookupError(
+                    f"No closet_items row for user_id={user_id} image_id={image_id}"
                 )
-            return self._indexes[user_id]
 
-    def add_embedding(
+    def add_batch(
         self,
-        embedding_id: int,
-        user_id: int,
-        vector: np.ndarray,
-    ):
-        """Add embedding to a specific user's index."""
-        user_index = self._get_or_create_index(user_id)
-        user_index.add_embedding(embedding_id, vector)
+        user_id: str,
+        items: Sequence[Tuple[str, np.ndarray]],
+    ) -> None:
+        if not items:
+            return
+        rows = [
+            (self._prepare(vec), self.model_id, user_id, image_id)
+            for image_id, vec in items
+        ]
+        with _get_pool().connection() as conn, conn.cursor() as cur:
+            cur.executemany(
+                """
+                update closet_items
+                   set embedding = %s,
+                       embedding_model = %s,
+                       embedding_updated_at = now()
+                 where user_id = %s and image_id = %s
+                """,
+                rows,
+            )
 
-    def add_embeddings_batch(
-        self,
-        embedding_ids: List[int],
-        user_id: int,
-        vectors: np.ndarray,
-    ):
-        """Add multiple embeddings to a user's index."""
-        user_index = self._get_or_create_index(user_id)
-        user_index.add_embeddings_batch(embedding_ids, vectors)
+    def delete(self, user_id: str, image_id: str) -> None:
+        with _get_pool().connection() as conn:
+            conn.execute(
+                """
+                update closet_items
+                   set embedding = null,
+                       embedding_model = null,
+                       embedding_updated_at = now()
+                 where user_id = %s and image_id = %s
+                """,
+                (user_id, image_id),
+            )
+
+    def delete_user(self, user_id: str) -> None:
+        with _get_pool().connection() as conn:
+            conn.execute(
+                """
+                update closet_items
+                   set embedding = null,
+                       embedding_model = null,
+                       embedding_updated_at = now()
+                 where user_id = %s
+                """,
+                (user_id,),
+            )
+
+    # ── Reads ────────────────────────────────────────────────────
 
     def query(
         self,
+        user_id: str,
         vector: np.ndarray,
-        user_id: int,
         k: int = 5,
-    ) -> Tuple[np.ndarray, np.ndarray]:
-        """Query a user's closet. Returns (embedding_ids, scores)."""
-        user_index = self._get_or_create_index(user_id)
-        return user_index.query(vector, k)
+    ) -> Tuple[List[str], np.ndarray]:
+        vec = self._prepare(vector)
+        with _get_pool().connection() as conn:
+            rows = conn.execute(
+                """
+                select image_id, 1 - (embedding <=> %s) as score
+                  from closet_items
+                 where user_id = %s
+                   and embedding is not null
+                   and embedding_model = %s
+                 order by embedding <=> %s
+                 limit %s
+                """,
+                (vec, user_id, self.model_id, vec, k),
+            ).fetchall()
 
-    def delete_embedding(self, embedding_id: int, user_id: int):
-        """Delete an embedding from a specific user's index."""
-        user_index = self._get_or_create_index(user_id)
-        user_index.delete_embedding(embedding_id)
+        if not rows:
+            return [], np.array([], dtype=np.float32)
+        return (
+            [r[0] for r in rows],
+            np.array([float(r[1]) for r in rows], dtype=np.float32),
+        )
 
-    def delete_user_index(self, user_id: int):
-        """
-        Permanently delete a user's index and metadata files, and evict
-        from the in-memory cache. Used when a user deletes their account
-        or all their closet items.
-        """
-        with self._lock:
-            index_path = self._get_index_path(user_id)
-            meta_path = _meta_path_for(index_path)
+    def count(self, user_id: str) -> int:
+        with _get_pool().connection() as conn:
+            row = conn.execute(
+                """
+                select count(*) from closet_items
+                 where user_id = %s and embedding is not null
+                """,
+                (user_id,),
+            ).fetchone()
+        return int(row[0]) if row else 0
 
-            # Evict from cache before touching files
-            self._indexes.pop(user_id, None)
+    # ── Helpers ──────────────────────────────────────────────────
 
-            for path in [index_path, meta_path]:
-                if os.path.exists(path):
-                    os.remove(path)
-
-    # Rebuild is needed if model or dimension changes, to avoid incompatible indexes.
-    # Called by caller after they generate new embeddings with the updated model.
-    def rebuild_user_index(
-        self,
-        user_id: int,
-        embedding_ids: List[int],
-        vectors: np.ndarray,
-    ):
-        """Rebuild a user's index from scratch (e.g. after model change)."""
-        user_index = self._get_or_create_index(user_id)
-        user_index.rebuild_index(embedding_ids, vectors)
-
-    # ── Helpers ───────────────────────────────────────────────────
-
-    def get_user_embedding_count(self, user_id: int) -> int:
-        index_path = self._get_index_path(user_id)
-        if user_id in self._indexes:
-            return self._indexes[user_id].size
-        elif os.path.exists(index_path):
-            user_index = self._get_or_create_index(user_id)
-            return user_index.size
-        else:
-            return 0
-
-    def get_user_index_version(self, user_id: int) -> int:
-        """Get the current version of a user's index."""
-        user_index = self._get_or_create_index(user_id)
-        return user_index.version
-
-    @property
-    def user_count(self) -> int:
-        return len(self._indexes)
-
-    def close(self):
-        with self._lock:
-            for user_index in self._indexes.values():
-                user_index.close()
-            self._indexes.clear()
-
-
-def _meta_path_for(index_path: str) -> str:
-    """Derive metadata JSON path from index path."""
-    base, _ = os.path.splitext(index_path)
-    return base + ".meta.json"
+    def _prepare(self, vector: np.ndarray) -> np.ndarray:
+        vec = np.ascontiguousarray(vector, dtype=np.float32).reshape(-1)
+        if vec.shape[0] != self.dimension:
+            raise ValueError(
+                f"Expected {self.dimension}-dim vector, got {vec.shape[0]}"
+            )
+        return vec

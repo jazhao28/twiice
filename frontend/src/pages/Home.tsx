@@ -142,7 +142,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
       ]);
 
       const closetItems = closetResponse.items || [];
-      const closetByKey = Object.fromEntries(closetItems.map(item => [item.s3_key, item]));
+      const closetByKey = Object.fromEntries(closetItems.map(item => [item.image_id, item]));
 
       const similar: SimilarItem[] = compareResponse.results
         .filter(r => r.score >= 0.7)

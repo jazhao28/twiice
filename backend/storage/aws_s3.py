@@ -168,7 +168,6 @@ def upload_image(image_file, user_id, image_id, save_to_closet=True, category='C
                 removed_from_index = remove_from_index(
                     user_id=user_id,
                     image_id=image_id,
-                    clear_db_embedding=False,
                 )
                 if removed_from_index:
                     logger.info("Removed partial ANN state for image_id=%s during rollback", image_id)
@@ -251,7 +250,6 @@ def delete_image(user_id, image_id):
             ann_removed = remove_from_index(
                 user_id=user_id,
                 image_id=image_id,
-                clear_db_embedding=False,
             )
             if not ann_removed:
                 logger.warning("ANN index had no entry for image_id=%s user_id=%s", image_id, user_id)

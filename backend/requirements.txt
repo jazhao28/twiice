@@ -2,16 +2,18 @@ boto3
 python-dotenv
 flask
 flask-cors
+gunicorn
 pillow
 google-auth
 requests
 pyjwt
 numpy
-Pillow
-# torch
-# torchvision
-# open_clip_torch
-faiss-cpu
+torch==2.5.1
+torchvision==0.20.1
+open_clip_torch==3.3.0
 supabase
 pytest
 rembg
+psycopg[binary]
+psycopg_pool
+pgvector
