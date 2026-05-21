@@ -6,6 +6,7 @@
     "scheme": "closetlens",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "icon": "./assets/icons/twiice_logo_blue.png",
     "splash": {
       "backgroundColor": "#020617"
     },
@@ -15,6 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.closetlens.app",
+      "icon": "./assets/icons/twiice_logo_blue.png",
       "newArchEnabled": false,
       "entitlements": {
         "com.apple.developer.applesignin": [
