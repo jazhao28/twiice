@@ -184,7 +184,7 @@ def combine_embeddings(
 
 def validate_clothing_in_frame(
     image_bytes: bytes,
-    threshold: float = 0.25,
+    threshold: float = 0.15,
 ) -> tuple[bool, float]:
     _init()
     if _clothing_text_embs is None:
