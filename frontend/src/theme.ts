@@ -23,6 +23,7 @@ export const lightTheme = {
   textSecondary: '#A0A0A0',
   textOnPrimary: '#FFFFFF',
   error: '#B50303',
+  warning: '#D97706',
   confirmation: '#18A703',
   cardBorder: '#E4E4E4',
   overlay: 'rgba(255, 255, 255, 0.95)',
@@ -43,6 +44,7 @@ export const darkTheme = {
   textSecondary: '#CCCCCC',
   textOnPrimary: '#151515', // Ensuring button text reads dark against light blue
   error: '#FF4C4C',
+  warning: '#F59E0B',
   confirmation: '#28E012',
   cardBorder: '#333333',
   overlay: 'rgba(21, 21, 21, 0.95)',

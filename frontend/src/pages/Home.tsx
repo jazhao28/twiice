@@ -15,12 +15,18 @@ import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { getCloset, compareImages, uploadImage } from '../services/api';
+import { getCloset, compareImages, uploadImage, ClosetItem } from '../services/api';
+import ItemDetailModal from '../components/ItemDetailModal';
 import { fonts, layout, NAV_BAR_RESERVATION, NAV_BAR_COLUMN_TAIL } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 import ErrorToast from '../components/ErrorToast';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+// Scale the scanned image box so it never overflows on small devices.
+// 478.8 was designed for iPhone 15 Pro (~852pt). Clamp to 56% of screen height.
+const YOUR_MATCHES_BOX_HEIGHT = Math.min(478.8, Math.round(SCREEN_HEIGHT * 0.56));
+// Keep the match card overlap proportional to the box height (designed at 44%).
+const MATCH_CARD_OVERLAP = Math.round(YOUR_MATCHES_BOX_HEIGHT * 0.44);
 const MATCH_CAROUSEL_WIDTH = 268;
 /** Match card total height (design spec — do not grow) */
 const MATCH_CARD_HEIGHT = 357.5;
@@ -43,6 +49,7 @@ interface SimilarItem {
   thumbnail_url?: string;
   name?: string;
   score: number;
+  image_id?: string;
 }
 
 type FlowState = 'idle' | 'preview' | 'comparing' | 'results' | 'error';
@@ -56,6 +63,8 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [similarItems, setSimilarItems] = useState<SimilarItem[]>([]);
   const [matchIndex, setMatchIndex] = useState(0);
+  const [closetItems, setClosetItems] = useState<ClosetItem[]>([]);
+  const [selectedMatchItem, setSelectedMatchItem] = useState<ClosetItem | null>(null);
   const [savingToCloset, setSavingToCloset] = useState(false);
   const [savedToCloset, setSavedToCloset] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -141,8 +150,9 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         compareImages(selectedImage, accessToken, 10),
       ]);
 
-      const closetItems = closetResponse.items || [];
-      const closetByKey = Object.fromEntries(closetItems.map(item => [item.image_id, item]));
+      const fetchedClosetItems = closetResponse.items || [];
+      setClosetItems(fetchedClosetItems);
+      const closetByKey = Object.fromEntries(fetchedClosetItems.map(item => [item.image_id, item]));
 
       const similar: SimilarItem[] = compareResponse.results
         .filter(r => r.score >= 0.7)
@@ -155,6 +165,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             thumbnail_url: item.thumbnail_url,
             name: item.name,
             score: r.score,
+            image_id: item.image_id,
           });
           return acc;
         }, []);
@@ -195,6 +206,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
     } finally {
       setSavingToCloset(false);
     }
+  };
+
+  const handleMatchPress = (match: SimilarItem) => {
+    const found = closetItems.find(c => c.image_id === match.image_id);
+    if (found) setSelectedMatchItem(found);
   };
 
   // ── Idle / Camera ────────────────────────────────────────────────────────
@@ -363,6 +379,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         </View>
 
         {/* The Body: Scanned Box + Match Card */}
+        <ScrollView
+          style={styles.resultsScroll}
+          contentContainerStyle={styles.resultsScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
         <View style={styles.resultsBody}>
           <View style={styles.yourMatchesBox}>
             <Image
@@ -399,30 +420,34 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                       >
                         {topThreeMatches.map((match, i) => {
                           const pct = Math.round(match.score * 100);
-                          const scoreColor = match.score >= 0.85 ? theme.confirmation : theme.primary;
+                          const scoreColor = match.score >= 0.85 ? theme.confirmation : match.score >= 0.75 ? theme.warning : theme.darkGrey;
                           return (
-                            <View
+                            <TouchableOpacity
                               key={match.s3_key}
                               style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_CAROUSEL }]}
+                              onPress={() => handleMatchPress(match)}
+                              activeOpacity={0.85}
                             >
-                              {i === 0 && (
-                                <View style={styles.topMatchBadge}>
-                                  <Text style={styles.topMatchBadgeText}>Top Match</Text>
+                              <View style={styles.matchedItemThumbWrapper}>
+                                <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbCompact]}>
+                                  <Image
+                                    source={{ uri: match.thumbnail_url || match.url }}
+                                    style={{ width: '100%', height: '100%' }}
+                                    resizeMode="contain"
+                                  />
                                 </View>
-                              )}
-                              <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbCompact]}>
-                                <Image
-                                  source={{ uri: match.thumbnail_url || match.url }}
-                                  style={{ width: '100%', height: '100%' }}
-                                  resizeMode="contain"
-                                />
+                                {i === 0 && (
+                                  <View style={styles.topMatchBadgeOverlay}>
+                                    <Text style={styles.topMatchBadgeText}>Top Match</Text>
+                                  </View>
+                                )}
                               </View>
                               <View style={styles.matchedItemTextSpacer} />
                               <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
                                 {match.name || 'Unnamed Item'}
                               </Text>
                               <Text style={[styles.matchedItemScore, { color: scoreColor }]}>{pct}% match</Text>
-                            </View>
+                            </TouchableOpacity>
                           );
                         })}
                       </ScrollView>
@@ -437,27 +462,33 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                     </View>
                   </>
                 ) : (
-                  <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
-                    <View style={styles.topMatchBadge}>
-                      <Text style={styles.topMatchBadgeText}>Top Match</Text>
-                    </View>
-                    <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]}>
-                      <Image
-                        source={{ uri: topThreeMatches[0].thumbnail_url || topThreeMatches[0].url }}
-                        style={{ width: '100%', height: '100%' }}
-                        resizeMode="contain"
-                      />
+                  <TouchableOpacity
+                    style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}
+                    onPress={() => handleMatchPress(topThreeMatches[0])}
+                    activeOpacity={0.85}
+                  >
+                    <View style={styles.matchedItemThumbWrapper}>
+                      <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]}>
+                        <Image
+                          source={{ uri: topThreeMatches[0].thumbnail_url || topThreeMatches[0].url }}
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="contain"
+                        />
+                      </View>
+                      <View style={styles.topMatchBadgeOverlay}>
+                        <Text style={styles.topMatchBadgeText}>Top Match</Text>
+                      </View>
                     </View>
                     <View style={styles.matchedItemTextSpacer} />
                     <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
                       {topThreeMatches[0].name || 'Unnamed Item'}
                     </Text>
                     <Text style={[styles.matchedItemScore, {
-                      color: topThreeMatches[0].score >= 0.85 ? theme.confirmation : theme.primary
+                      color: topThreeMatches[0].score >= 0.85 ? theme.confirmation : topThreeMatches[0].score >= 0.75 ? theme.warning : theme.darkGrey
                     }]}>
                       {Math.round(topThreeMatches[0].score * 100)}% match
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 )}
               </>
             ) : (
@@ -482,7 +513,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         </View>
 
         {/* Add to closet action */}
-        <View style={styles.addToClosetWrap}>
+        <View style={[styles.addToClosetWrap, { marginTop: layout.sectionGap }]}>
           <TouchableOpacity
             style={[
               styles.addToClosetBtn,
@@ -507,10 +538,28 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
         {/* Spacing for Nav Bar */}
         <View style={styles.navBarReservation} />
+        </ScrollView>
         <ErrorToast
           message={successMessage}
           variant="success"
           onDismiss={() => setSuccessMessage(null)}
+        />
+        <ItemDetailModal
+          item={selectedMatchItem}
+          visible={selectedMatchItem !== null}
+          accessToken={accessToken}
+          allItems={closetItems}
+          onClose={() => setSelectedMatchItem(null)}
+          onDeleted={(s3Key) => {
+            setClosetItems(prev => prev.filter(c => c.s3_key !== s3Key));
+            setSimilarItems(prev => prev.filter(c => c.s3_key !== s3Key));
+            setSelectedMatchItem(null);
+          }}
+          onUpdated={(updated) => {
+            setClosetItems(prev => prev.map(c => c.s3_key === updated.s3_key ? updated : c));
+            setSelectedMatchItem(null);
+          }}
+          onDeleteFailed={() => setSelectedMatchItem(null)}
         />
       </SafeAreaView>
     );
@@ -791,6 +840,13 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   resultsLayout: {
     // Deleted in favor of resultsPage and resultsBody
   },
+  resultsScroll: {
+    flex: 1,
+    width: '100%',
+  },
+  resultsScrollContent: {
+    alignItems: 'center',
+  },
   resultsBody: {
     alignItems: 'center',
     width: SCREEN_WIDTH - 40,
@@ -798,7 +854,6 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   addToClosetWrap: {
     width: SCREEN_WIDTH - 40,
     alignItems: 'center',
-    marginTop: layout.sectionGap,
   },
   addToClosetBtn: {
     width: '100%',
@@ -839,7 +894,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   yourMatchesBox: {
     width: SCREEN_WIDTH - 40,
-    height: 478.8,
+    height: YOUR_MATCHES_BOX_HEIGHT,
     backgroundColor: theme.backgroundMuted,
     borderRadius: 36,
     overflow: 'hidden',
@@ -866,7 +921,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     borderColor: theme.primary,
     borderRadius: 42.99,
     alignItems: 'center',
-    marginTop: -210, // Adjusted to match the screenshot overlap
+    marginTop: -MATCH_CARD_OVERLAP,
     justifyContent: 'flex-start',
     paddingTop: MATCH_CARD_PADDING_TOP,
     paddingHorizontal: layout.marginHorizontal,
@@ -916,13 +971,19 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   matchedItemCarouselContent: {
     alignItems: 'flex-start',
   },
-  topMatchBadge: {
+  matchedItemThumbWrapper: {
+    alignItems: 'center',
+    overflow: 'hidden',
+    backgroundColor: 'transparent',
+  },
+  topMatchBadgeOverlay: {
+    position: 'absolute',
+    bottom: 8,
     alignSelf: 'center',
     backgroundColor: theme.primary,
     borderRadius: 100,
     paddingHorizontal: 14,
     paddingVertical: 4,
-    marginBottom: 10,
     overflow: 'hidden',
   },
   topMatchBadgeText: {
@@ -932,8 +993,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   matchedItemName: {
     fontSize: 22,
-    fontFamily: 'Roboto',
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: theme.primary,
     textAlign: 'center',
     lineHeight: 26,
@@ -943,9 +1003,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   matchedItemScore: {
     fontSize: 18,
-    fontFamily: 'Roboto',
-    fontWeight: '500',
-    color: theme.primary,
+    fontFamily: fonts.medium,
     opacity: 0.9,
     lineHeight: 22,
     textAlign: 'center',
@@ -965,10 +1023,10 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 5,
   },
   matchDotActive: {
-    backgroundColor: '#4F5D75',
+    backgroundColor: isDark ? '#FFFFFF' : theme.primary,
   },
   matchDotInactive: {
-    backgroundColor: '#E4E4E4',
+    backgroundColor: isDark ? theme.darkGrey : theme.lightGrey,
   },
 
   // Shared buttons — Duolingo-style

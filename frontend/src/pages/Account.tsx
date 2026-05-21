@@ -7,6 +7,8 @@ import {
   Image,
   Dimensions,
   ScrollView,
+  Linking,
+  Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, layout, spacing, NAV_BAR_RESERVATION } from '../theme';
@@ -77,7 +79,11 @@ export default function Account({ user, onLogout }: AccountProps) {
           <Text style={styles.settingBtnText}>About</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.settingBtn} activeOpacity={1}>
+        <TouchableOpacity
+          style={styles.settingBtn}
+          activeOpacity={1}
+          onPress={() => Linking.openURL('https://docs.google.com/forms/d/e/1FAIpQLSdxiDiZinS8PokMuJ1pVfT7lfm_2kGn9ZxA-ZnAewR8rjcGZw/viewform?usp=publish-editor').catch(() => Alert.alert('Error', 'Could not open feedback form.'))}
+        >
           <Text style={styles.settingBtnText}>Feedback</Text>
         </TouchableOpacity>
       </ScrollView>
