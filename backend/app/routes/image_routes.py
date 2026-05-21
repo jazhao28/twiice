@@ -95,7 +95,7 @@ def compare(current_user):
         return jsonify({"error": "k must be an integer"}), 400
 
     try:
-        min_score = float(request.args.get("min_score", "0.20"))
+        min_score = float(request.args.get("min_score", "0.75"))
         if not 0.0 <= min_score <= 1.0:
             return jsonify({"error": "min_score must be between 0 and 1"}), 400
     except ValueError:
@@ -130,6 +130,19 @@ def compare(current_user):
 
     if not img_bytes:
         return jsonify({"error": "Empty image"}), 400
+
+    # clothing validation check
+    try:
+        from embeddings.extractor import validate_clothing_in_frame
+        passes, confidence = validate_clothing_in_frame(img_bytes)
+        if not passes:
+            logger.info("Clothing check failed user=%s confidence=%.3f", user_id, confidence)
+            return jsonify({
+                "error": "No clothing detected in image",
+                "clothing_confidence": round(confidence, 3),
+            }), 422
+    except Exception:
+        logger.warning("Clothing validation failed for user %s, proceeding without check", user_id)
 
     try:
         from pipeline.process_image import process_image

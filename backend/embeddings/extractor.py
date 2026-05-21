@@ -15,6 +15,14 @@ _preprocess = None
 _device = None
 _tokenizer = None
 
+_CLOTHING_PROMPTS = [
+    "a photo of clothing",
+    "a garment or fashion item",
+    "a shirt, pants, dress, jacket, or shoe",
+    "a piece of clothing laid flat or worn on a person",
+]
+_clothing_text_embs = None
+
 
 def _normalize_embedding(emb: np.ndarray) -> np.ndarray:
     # Ensures embedding is float32 and scaled to unit length
@@ -60,6 +68,14 @@ def _init() -> None:
 
     # Tokenizer for text embeddings
     _tokenizer = open_clip.get_tokenizer(MODEL_NAME)
+
+    # precompute clothing text embeddings
+    # zero shot validation
+    global _clothing_text_embs
+    with torch.no_grad():
+        toks = _tokenizer(_CLOTHING_PROMPTS).to(_device)
+        raw = model.encode_text(toks).detach().cpu().float().numpy()
+        _clothing_text_embs = np.stack([_normalize_embedding(r) for r in raw])
 
     # Just in case to check if the output dim is what we expect
     try:
@@ -166,6 +182,17 @@ def combine_embeddings(
     combined = alpha * image_emb + (1.0 - alpha) * text_emb
     return _normalize_embedding(combined)
 
+def validate_clothing_in_frame(
+    image_bytes: bytes,
+    threshold: float = 0.25,
+) -> tuple[bool, float]:
+    _init()
+    if _clothing_text_embs is None:
+        return True, 1.0
+
+    img_emb = get_image_embedding(image_bytes)
+    confidence = float((_clothing_text_embs @ img_emb).max())
+    return confidence >= threshold, confidence
 
 def get_embedding(image_bytes: bytes) -> np.ndarray:
     """
