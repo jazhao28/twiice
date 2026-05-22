@@ -7,9 +7,9 @@ import {
   Image,
   Dimensions,
   ScrollView,
-  Linking,
-  Alert,
 } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, layout, spacing, NAV_BAR_RESERVATION } from '../theme';
 import { useTheme } from '../context/ThemeContext';
@@ -44,7 +44,7 @@ export default function Account({ user, onLogout }: AccountProps) {
         <View style={styles.darkModeRow}>
           <TouchableOpacity 
             onPress={toggleTheme} 
-            activeOpacity={1}
+            activeOpacity={0.75}
           >
             <Image 
               source={isDark ? require('../../assets/icons/dark_mode.png') : require('../../assets/icons/light_mode.png')} 
@@ -75,22 +75,28 @@ export default function Account({ user, onLogout }: AccountProps) {
         </View>
 
         {/* ── Settings Buttons ── */}
-        <TouchableOpacity style={styles.settingBtn} activeOpacity={1}>
+        <TouchableOpacity
+          style={styles.settingBtn}
+          activeOpacity={0.75}
+          onPress={() => WebBrowser.openBrowserAsync('https://luminous-alfajores-7e591a.netlify.app/#')}
+        >
           <Text style={styles.settingBtnText}>About</Text>
+          <Ionicons name="chevron-forward" size={20} color={theme.primary} />
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.settingBtn}
-          activeOpacity={1}
-          onPress={() => Linking.openURL('https://docs.google.com/forms/d/e/1FAIpQLSdxiDiZinS8PokMuJ1pVfT7lfm_2kGn9ZxA-ZnAewR8rjcGZw/viewform?usp=publish-editor').catch(() => Alert.alert('Error', 'Could not open feedback form.'))}
+          activeOpacity={0.75}
+          onPress={() => WebBrowser.openBrowserAsync('https://docs.google.com/forms/d/e/1FAIpQLSdxiDiZinS8PokMuJ1pVfT7lfm_2kGn9ZxA-ZnAewR8rjcGZw/viewform?usp=publish-editor')}
         >
           <Text style={styles.settingBtnText}>Feedback</Text>
+          <Ionicons name="chevron-forward" size={20} color={theme.primary} />
         </TouchableOpacity>
       </ScrollView>
 
       {/* ── Log Out Button at Bottom ── */}
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.logoutBtn} onPress={onLogout} activeOpacity={1}>
+        <TouchableOpacity style={styles.logoutBtn} onPress={onLogout} activeOpacity={0.75}>
           <Text style={styles.logoutBtnText}>Log Out</Text>
         </TouchableOpacity>
       </View>
@@ -180,8 +186,10 @@ const getStyles = (theme: any) => StyleSheet.create({
     height: 56,
     borderRadius: 10,
     backgroundColor: theme.backgroundMuted,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
     marginBottom: layout.sectionGap,
     borderBottomWidth: 4,
     borderBottomColor: theme.cardBorder,

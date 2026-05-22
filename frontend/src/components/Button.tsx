@@ -21,7 +21,7 @@ export default function Button({ title, onPress, variant = 'primary', disabled =
         disabled && styles.disabled,
       ]}
       onPress={onPress}
-      activeOpacity={1}
+      activeOpacity={0.75}
       disabled={disabled}
     >
       <Text

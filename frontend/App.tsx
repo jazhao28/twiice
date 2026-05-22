@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   StatusBar,
@@ -8,6 +8,7 @@ import {
   Text,
   TouchableOpacity,
   Image,
+  Animated,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Login from './src/pages/Login';
@@ -79,6 +80,14 @@ function InnerApp() {
 
   // Pick a random fact exactly once when the App mounts
   const [randomFact] = useState(() => FACTS[Math.floor(Math.random() * FACTS.length)]);
+
+  const closetOpacity  = useRef(new Animated.Value(0)).current;
+  const accountOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(closetOpacity,  { toValue: screen === 'closet'  ? 1 : 0, duration: 180, useNativeDriver: true }).start();
+    Animated.timing(accountOpacity, { toValue: screen === 'account' ? 1 : 0, duration: 180, useNativeDriver: true }).start();
+  }, [screen, closetOpacity, accountOpacity]);
 
   useEffect(() => {
     checkAuth();
@@ -197,12 +206,12 @@ function InnerApp() {
             <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
           </View>
         ) : null}
-        <View style={[styles.screen, screen !== 'closet' && styles.hidden]}>
+        <Animated.View style={[StyleSheet.absoluteFillObject, { opacity: closetOpacity }]} pointerEvents={screen === 'closet' ? 'auto' : 'none'}>
           <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
-        </View>
-        <View style={[styles.screen, screen !== 'account' && styles.hidden]}>
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFillObject, { opacity: accountOpacity }]} pointerEvents={screen === 'account' ? 'auto' : 'none'}>
           <Account user={user} onLogout={handleLogout} />
-        </View>
+        </Animated.View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />
         </View>
@@ -219,9 +228,7 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
-  hidden: {
-    display: 'none',
-  },
+
   navbarLayer: {
     position: 'absolute',
     bottom: 0,

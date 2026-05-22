@@ -233,14 +233,14 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             <TouchableOpacity
               style={styles.permissionBtn}
               onPress={requestCameraPermission}
-              activeOpacity={1}
+              activeOpacity={0.75}
             >
               <Text style={styles.permissionBtnText}>Grant Access</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.permissionBtn, styles.permissionBtnSecondary]}
               onPress={pickFromLibrary}
-              activeOpacity={1}
+              activeOpacity={0.75}
             >
               <Text style={styles.permissionBtnTextSecondary}>Upload from Library</Text>
             </TouchableOpacity>
@@ -271,7 +271,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         {/* Item 3: Action Controls Row */}
         <View style={styles.cameraControlsRow}>
           {/* Library icon (Left) */}
-          <TouchableOpacity style={styles.libraryBtnCircle} onPress={pickFromLibrary} activeOpacity={1}>
+          <TouchableOpacity style={styles.libraryBtnCircle} onPress={pickFromLibrary} activeOpacity={0.75}>
             <Image 
               source={require('../../assets/icons/add_image_icon.png')} 
               style={[{ width: 68, height: 68 }, { tintColor: theme.primary }]} 
@@ -280,7 +280,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           </TouchableOpacity>
 
           {/* Shutter (Center) */}
-          <TouchableOpacity onPress={takePicture} activeOpacity={1} style={styles.shutterBtnCircle}>
+          <TouchableOpacity onPress={takePicture} activeOpacity={0.75} style={styles.shutterBtnCircle}>
             <Image 
               source={require('../../assets/icons/shutter.png')} 
               style={{ width: 93, height: 93 }} 
@@ -317,10 +317,10 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
         {/* Item 3: Action Controls Row */}
         <View style={styles.previewControlsRow}>
-          <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={1}>
+          <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={0.75}>
             <Ionicons name="close" size={48} color={theme.textOnPrimary} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={1}>
+          <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={0.75}>
             <Ionicons name="checkmark" size={48} color={theme.textOnPrimary} />
           </TouchableOpacity>
         </View>
@@ -364,11 +364,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         {/* Item 1: Your Matches Header */}
         <View style={styles.resultsHeaderContainer}>
           <View style={styles.resultsOverlayHeader}>
-            <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={1}>
+            <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={0.75}>
               <Ionicons name="arrow-back" size={24} color={theme.primary} />
             </TouchableOpacity>
             <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
-            <TouchableOpacity onPress={confirmCompare} activeOpacity={1}>
+            <TouchableOpacity onPress={confirmCompare} activeOpacity={0.75}>
               <Image 
                 source={require('../../assets/icons/refresh.png')} 
                 style={[ { width: 28, height: 28 }, { tintColor: theme.primary } ]}
@@ -520,7 +520,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
               (savedToCloset || savingToCloset) && styles.addToClosetBtnDisabled,
             ]}
             onPress={handleAddToCloset}
-            activeOpacity={1}
+            activeOpacity={0.75}
             disabled={savedToCloset || savingToCloset}
           >
             {savedToCloset ? (
@@ -627,7 +627,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     position: 'absolute',
     width: 40,
     height: 40,
-    borderColor: theme.background,
+    borderColor: '#FFFFFF',
   },
   topLeft: {
     top: 32,

@@ -18,21 +18,27 @@ export default function ErrorToast({ message, onDismiss, duration = 3500, varian
   const { theme, isDark } = useTheme();
   const styles = getStyles(theme, isDark);
   const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(16)).current;
 
   useEffect(() => {
     if (!message) {
-      Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start();
+      Animated.parallel([
+        Animated.timing(opacity,     { toValue: 0,  duration: 200, useNativeDriver: true }),
+        Animated.timing(translateY,  { toValue: 16, duration: 200, useNativeDriver: true }),
+      ]).start();
       return;
     }
 
-    // Fade in
-    Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    Animated.parallel([
+      Animated.timing(opacity,    { toValue: 1, duration: 220, useNativeDriver: true }),
+      Animated.spring(translateY, { toValue: 0, useNativeDriver: true, tension: 200, friction: 18 }),
+    ]).start();
 
-    // Auto-dismiss
     const timer = setTimeout(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 300, useNativeDriver: true }).start(() => {
-        onDismiss?.();
-      });
+      Animated.parallel([
+        Animated.timing(opacity,    { toValue: 0,  duration: 300, useNativeDriver: true }),
+        Animated.timing(translateY, { toValue: 16, duration: 300, useNativeDriver: true }),
+      ]).start(() => { onDismiss?.(); });
     }, duration);
 
     return () => clearTimeout(timer);
@@ -43,7 +49,7 @@ export default function ErrorToast({ message, onDismiss, duration = 3500, varian
   const bgColor = variant === 'success' ? theme.confirmation : '#B50303';
 
   return (
-    <Animated.View style={[styles.toast, { bottom: TOAST_BOTTOM, opacity, backgroundColor: bgColor }]}>
+    <Animated.View style={[styles.toast, { bottom: TOAST_BOTTOM, opacity, backgroundColor: bgColor, transform: [{ translateY }] }]}>
       <Text style={styles.text}>{message}</Text>
     </Animated.View>
   );
