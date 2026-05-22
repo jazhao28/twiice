@@ -447,6 +447,9 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                                 {match.name || 'Unnamed Item'}
                               </Text>
                               <Text style={[styles.matchedItemScore, { color: scoreColor }]}>{pct}% match</Text>
+                              <View style={styles.matchScoreTrack}>
+                                <View style={[styles.matchScoreBarFill, { width: `${pct}%`, backgroundColor: scoreColor }]} />
+                              </View>
                             </TouchableOpacity>
                           );
                         })}
@@ -488,6 +491,12 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                     }]}>
                       {Math.round(topThreeMatches[0].score * 100)}% match
                     </Text>
+                    <View style={styles.matchScoreTrack}>
+                      <View style={[styles.matchScoreBarFill, {
+                        width: `${Math.round(topThreeMatches[0].score * 100)}%`,
+                        backgroundColor: topThreeMatches[0].score >= 0.85 ? theme.confirmation : topThreeMatches[0].score >= 0.75 ? theme.warning : theme.darkGrey,
+                      }]} />
+                    </View>
                   </TouchableOpacity>
                 )}
               </>
@@ -916,9 +925,9 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   matchedItemBox: {
     width: 316,
     height: MATCH_CARD_HEIGHT,
-    backgroundColor: theme.background,
-    borderWidth: 2,
-    borderColor: theme.primary,
+    backgroundColor: theme.backgroundMuted,
+    borderWidth: 1.5,
+    borderColor: theme.cardBorder,
     borderRadius: 42.99,
     alignItems: 'center',
     marginTop: -MATCH_CARD_OVERLAP,
@@ -942,16 +951,14 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
-  /** Pushes title + % into the lower third (reference card) */
   matchedItemTextSpacer: {
-    flex: 1,
-    minHeight: 16,
+    height: 16,
     width: '100%',
   },
   matchedItemThumbContainer: {
-    width: 160,
+    width: 200,
     backgroundColor: theme.backgroundMuted,
-    borderRadius: 10.75,
+    borderRadius: 18,
     overflow: 'hidden',
   },
   matchedItemThumbTall: {
@@ -992,22 +999,34 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     color: theme.textOnPrimary,
   },
   matchedItemName: {
-    fontSize: 22,
+    fontSize: 18,
     fontFamily: fonts.bold,
-    color: theme.primary,
+    color: theme.textPrimary,
     textAlign: 'center',
-    lineHeight: 26,
-    marginBottom: 6,
+    lineHeight: 24,
+    marginBottom: 4,
     paddingHorizontal: 8,
     maxWidth: MATCH_CAROUSEL_WIDTH - 8,
   },
   matchedItemScore: {
-    fontSize: 18,
+    fontSize: 14,
     fontFamily: fonts.medium,
     opacity: 0.9,
-    lineHeight: 22,
+    lineHeight: 20,
     textAlign: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
+  },
+  matchScoreTrack: {
+    width: 200,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  matchScoreBarFill: {
+    height: 6,
+    borderRadius: 3,
   },
   matchDotsRow: {
     flexDirection: 'row',
