@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StatusBar,
@@ -8,7 +8,6 @@ import {
   Text,
   TouchableOpacity,
   Image,
-  Animated,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Login from './src/pages/Login';
@@ -75,19 +74,13 @@ function InnerApp() {
   const [screen, setScreen] = useState<Screen>('upload');
   const [isLoading, setIsLoading] = useState(true);
   const [isPostLoginLoading, setIsPostLoginLoading] = useState(false);
+  const [closetItemCount, setClosetItemCount] = useState<number | null>(null);
+  const [closetRefreshKey, setClosetRefreshKey] = useState(0);
   // null = still loading from storage; false = show onboarding; true = skip
   const [hasSeenOnboarding, setHasSeenOnboardingState] = useState<boolean | null>(null);
 
   // Pick a random fact exactly once when the App mounts
   const [randomFact] = useState(() => FACTS[Math.floor(Math.random() * FACTS.length)]);
-
-  const closetOpacity  = useRef(new Animated.Value(0)).current;
-  const accountOpacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(closetOpacity,  { toValue: screen === 'closet'  ? 1 : 0, duration: 180, useNativeDriver: true }).start();
-    Animated.timing(accountOpacity, { toValue: screen === 'account' ? 1 : 0, duration: 180, useNativeDriver: true }).start();
-  }, [screen, closetOpacity, accountOpacity]);
 
   useEffect(() => {
     checkAuth();
@@ -203,15 +196,15 @@ function InnerApp() {
         {/* Home/camera is unmounted when not active so the camera releases properly */}
         {screen === 'upload' ? (
           <View style={styles.screen}>
-            <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
+            <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} onAddedToCloset={() => setClosetRefreshKey(k => k + 1)} />
           </View>
         ) : null}
-        <Animated.View style={[StyleSheet.absoluteFillObject, { opacity: closetOpacity }]} pointerEvents={screen === 'closet' ? 'auto' : 'none'}>
-          <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
-        </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFillObject, { opacity: accountOpacity }]} pointerEvents={screen === 'account' ? 'auto' : 'none'}>
-          <Account user={user} onLogout={handleLogout} />
-        </Animated.View>
+        <View style={[StyleSheet.absoluteFillObject, screen !== 'closet' && { display: 'none' }]}>
+          <Closet user={user} accessToken={accessToken} onLogout={handleLogout} onItemCountChange={setClosetItemCount} refreshKey={closetRefreshKey} />
+        </View>
+        <View style={[StyleSheet.absoluteFillObject, screen !== 'account' && { display: 'none' }]}>
+          <Account user={user} onLogout={handleLogout} accessToken={accessToken} itemCount={closetItemCount} />
+        </View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />
         </View>

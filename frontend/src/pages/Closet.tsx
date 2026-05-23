@@ -69,6 +69,8 @@ interface ClosetProps {
   user: { email: string; name: string } | null;
   accessToken: string;
   onLogout: () => void;
+  onItemCountChange?: (count: number) => void;
+  refreshKey?: number;
 }
 
 interface SimilarItem {
@@ -79,7 +81,7 @@ interface SimilarItem {
   score: number;
 }
 
-export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
+export default function Closet({ user, accessToken, onLogout, onItemCountChange, refreshKey }: ClosetProps) {
   const { theme, isDark } = useTheme();
   const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
@@ -145,6 +147,7 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
       if (!token) return;
       const response = await getCloset(token);
       setItems(response.items);
+      onItemCountChange?.(response.items.length);
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Failed to load closet');
     } finally {
@@ -157,6 +160,10 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
     setLoading(true);
     loadCloset();
   }, [loadCloset]);
+
+  useEffect(() => {
+    if (refreshKey) loadCloset();
+  }, [refreshKey, loadCloset]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -360,6 +367,11 @@ export default function Closet({ user, accessToken, onLogout }: ClosetProps) {
           style={styles.cellImage}
           resizeMode="contain"
         />
+        {item.name ? (
+          <View style={styles.cellNameOverlay}>
+            <Text style={styles.cellNameText} numberOfLines={1}>{item.name}</Text>
+          </View>
+        ) : null}
       </TouchableOpacity>
     );
   }, [deleteMode, openDetail]);
@@ -1050,6 +1062,21 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     marginBottom: GRID_GAP,
   },
   cellImage: { width: '100%', height: '100%' },
+  cellNameOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+  },
+  cellNameText: {
+    fontSize: 10,
+    fontFamily: fonts.bold,
+    color: '#fff',
+    textAlign: 'center',
+  },
 
   // ── Empty state ──
   emptyState: {
@@ -1358,9 +1385,9 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     zIndex: 1,
   },
   outlinedInput: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: theme.primary,
-    borderRadius: 4,
+    borderRadius: 12,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 14,
@@ -1393,6 +1420,8 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: theme.backgroundMuted,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
   },
   editTagActive: {
     backgroundColor: theme.primary,

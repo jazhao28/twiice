@@ -41,6 +41,7 @@ const MATCH_SLIDE_HEIGHT_CAROUSEL = MATCH_SLIDE_HEIGHT_SINGLE - MATCH_DOTS_AREA;
 interface HomeProps {
   onGoToCloset: () => void;
   accessToken: string;
+  onAddedToCloset?: () => void;
 }
 
 interface SimilarItem {
@@ -54,7 +55,7 @@ interface SimilarItem {
 
 type FlowState = 'idle' | 'preview' | 'comparing' | 'results' | 'error';
 
-export default function Home({ onGoToCloset, accessToken }: HomeProps) {
+export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: HomeProps) {
   const { theme, isDark } = useTheme();
   const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
@@ -196,6 +197,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
       const res = await uploadImage(selectedImage, accessToken, true, 'Clothing');
       setSavedToCloset(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      onAddedToCloset?.();
       if (res.indexed === false) {
         setSuccessMessage("Saved! Similarity search may take a moment.");
       } else {

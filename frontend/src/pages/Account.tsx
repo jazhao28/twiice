@@ -7,6 +7,7 @@ import {
   Image,
   Dimensions,
   ScrollView,
+  Switch,
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,11 +25,13 @@ interface AccountProps {
     picture?: string;
   } | null;
   onLogout: () => void;
+  accessToken: string;
+  itemCount: number | null;
 }
 
-export default function Account({ user, onLogout }: AccountProps) {
+export default function Account({ user, onLogout, itemCount }: AccountProps) {
   const { theme, isDark, toggleTheme } = useTheme();
-  const styles = getStyles(theme);
+  const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
 
   return (
@@ -41,21 +44,12 @@ export default function Account({ user, onLogout }: AccountProps) {
         ]}
       >
         <Text style={styles.title}>Account</Text>
-        <View style={styles.darkModeRow}>
-          <TouchableOpacity 
-            onPress={toggleTheme} 
-            activeOpacity={0.75}
-          >
-            <Image 
-              source={isDark ? require('../../assets/icons/dark_mode.png') : require('../../assets/icons/light_mode.png')} 
-              style={{ width: 48, height: 48 }} 
-              resizeMode="contain" 
-            />
-          </TouchableOpacity>
-          <View style={styles.darkModeTextContainer}>
-            <Text style={styles.darkModeText}>Dark Mode</Text>
-          </View>
-        </View>
+        <Switch
+          value={isDark}
+          onValueChange={toggleTheme}
+          trackColor={{ false: theme.cardBorder, true: theme.primary }}
+          thumbColor="#fff"
+        />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -72,6 +66,11 @@ export default function Account({ user, onLogout }: AccountProps) {
           )}
           <Text style={styles.nameText}>{user?.name ?? 'User Name'}</Text>
           <Text style={styles.emailText}>{user?.email ?? 'user@example.com'}</Text>
+          {itemCount !== null && (
+            <View style={styles.itemCountBadge}>
+              <Text style={styles.itemCountText}>{itemCount} {itemCount === 1 ? 'item' : 'items'} in your closet</Text>
+            </View>
+          )}
         </View>
 
         {/* ── Settings Buttons ── */}
@@ -104,7 +103,7 @@ export default function Account({ user, onLogout }: AccountProps) {
   );
 }
 
-const getStyles = (theme: any) => StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,
@@ -128,17 +127,10 @@ const getStyles = (theme: any) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  darkModeTextContainer: {
-    width: 69,
-    height: 16,
-    justifyContent: 'center',
-  },
   darkModeText: {
     fontSize: 14,
     fontFamily: fonts.bold,
     color: theme.primary,
-    textAlign: 'center',
-    lineHeight: 16,
   },
   scrollContent: {
     alignItems: 'center',
@@ -180,6 +172,20 @@ const getStyles = (theme: any) => StyleSheet.create({
     fontSize: 14,
     fontFamily: fonts.regular,
     color: theme.textSecondary,
+  },
+  itemCountBadge: {
+    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    backgroundColor: theme.backgroundMuted,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  itemCountText: {
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    color: theme.darkGrey,
   },
   settingBtn: {
     width: SCREEN_WIDTH - layout.marginHorizontal * 2,

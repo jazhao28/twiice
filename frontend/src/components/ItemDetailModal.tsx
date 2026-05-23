@@ -419,6 +419,8 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     backgroundColor: theme.backgroundMuted,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
   },
   tagChipText: {
     fontSize: 13,
@@ -428,7 +430,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   descText: {
     fontSize: 14,
     fontFamily: fonts.regular,
-    color: theme.primary,
+    color: theme.textPrimary,
     marginBottom: layout.sectionGap,
     lineHeight: 16,
     letterSpacing: 0,
@@ -463,9 +465,9 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     zIndex: 1,
   },
   outlinedInput: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: theme.primary,
-    borderRadius: 4,
+    borderRadius: 12,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 14,
