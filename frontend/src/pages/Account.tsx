@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -8,12 +8,15 @@ import {
   Dimensions,
   ScrollView,
   Switch,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, layout, spacing, NAV_BAR_RESERVATION } from '../theme';
 import { useTheme } from '../context/ThemeContext';
+import { deleteAccount } from '../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -25,14 +28,40 @@ interface AccountProps {
     picture?: string;
   } | null;
   onLogout: () => void;
+  onDeleteAccount: () => void;
   accessToken: string;
   itemCount: number | null;
 }
 
-export default function Account({ user, onLogout, itemCount }: AccountProps) {
+export default function Account({ user, onLogout, onDeleteAccount, accessToken, itemCount }: AccountProps) {
   const { theme, isDark, toggleTheme } = useTheme();
   const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete Account',
+      'This will permanently delete your account and all your closet data. This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Account',
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingAccount(true);
+            try {
+              await deleteAccount(accessToken);
+              onDeleteAccount();
+            } catch (error) {
+              Alert.alert('Error', error instanceof Error ? error.message : 'Failed to delete account. Please try again.');
+              setDeletingAccount(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -93,10 +122,22 @@ export default function Account({ user, onLogout, itemCount }: AccountProps) {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* ── Log Out Button at Bottom ── */}
+      {/* ── Footer: Log Out + Delete Account ── */}
       <View style={styles.footer}>
         <TouchableOpacity style={styles.logoutBtn} onPress={onLogout} activeOpacity={0.75}>
           <Text style={styles.logoutBtnText}>Log Out</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.deleteAccountBtn}
+          onPress={handleDeleteAccount}
+          activeOpacity={0.75}
+          disabled={deletingAccount}
+        >
+          {deletingAccount ? (
+            <ActivityIndicator size="small" color={theme.error} />
+          ) : (
+            <Text style={styles.deleteAccountBtnText}>Delete Account</Text>
+          )}
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -134,7 +175,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   scrollContent: {
     alignItems: 'center',
-    paddingBottom: NAV_BAR_RESERVATION + layout.sectionGap * 2,
+    paddingBottom: NAV_BAR_RESERVATION + layout.sectionGap * 2 + 56,
   },
   profileBox: {
     alignItems: 'center',
@@ -210,6 +251,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     bottom: NAV_BAR_RESERVATION + layout.sectionGap,
     width: '100%',
     alignItems: 'center',
+    gap: 12,
   },
   logoutBtn: {
     width: SCREEN_WIDTH - layout.marginHorizontal * 2,
@@ -225,5 +267,17 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     fontSize: 16,
     fontFamily: fonts.bold,
     color: theme.textOnPrimary,
+  },
+  deleteAccountBtn: {
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteAccountBtnText: {
+    fontSize: 14,
+    fontFamily: fonts.medium,
+    color: theme.error ?? '#E53E3E',
+    textDecorationLine: 'underline',
   },
 });

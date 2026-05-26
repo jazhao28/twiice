@@ -104,3 +104,14 @@ def get_user_by_id(user_id: str) -> Optional[Dict]:
     users = _load_users()
     return users.get(user_id)
 
+
+def delete_user(user_id: str) -> bool:
+    """Remove a user record. Returns True if found and deleted, False if not found."""
+    users = _load_users()
+    if user_id not in users:
+        return False
+    del users[user_id]
+    _save_users(users)
+    print(f"✅ User deleted: {user_id}")
+    return True
+

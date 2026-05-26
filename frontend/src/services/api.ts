@@ -331,6 +331,22 @@ export const verifyGoogleToken = async (idToken: string): Promise<AuthResponse> 
  * }
  * ```
  */
+export const deleteAccount = async (accessToken: string): Promise<void> => {
+  const response = await fetch(`${API_BASE_URL}/auth/account`, {
+    method: 'DELETE',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    let error: ErrorResponse;
+    try { error = JSON.parse(text); } catch { error = { error: text || 'Delete failed' }; }
+    throw new Error(error.error || 'Failed to delete account');
+  }
+};
+
 export const verifyAppleToken = async (
   identityToken: string,
   userInfo?: { email?: string | null; fullName?: any } | null

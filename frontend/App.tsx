@@ -145,6 +145,14 @@ function InnerApp() {
     );
   };
 
+  const handleDeleteAccount = async () => {
+    await clearAuth();
+    setIsAuthenticated(false);
+    setUser(null);
+    setAccessToken('');
+    setScreen('upload');
+  };
+
 
 
   if (isLoading || isPostLoginLoading || !fontsLoaded || hasSeenOnboarding === null) {
@@ -203,7 +211,7 @@ function InnerApp() {
           <Closet user={user} accessToken={accessToken} onLogout={handleLogout} onItemCountChange={setClosetItemCount} refreshKey={closetRefreshKey} />
         </View>
         <View style={[StyleSheet.absoluteFillObject, screen !== 'account' && { display: 'none' }]}>
-          <Account user={user} onLogout={handleLogout} accessToken={accessToken} itemCount={closetItemCount} />
+          <Account user={user} onLogout={handleLogout} onDeleteAccount={handleDeleteAccount} accessToken={accessToken} itemCount={closetItemCount} />
         </View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />
