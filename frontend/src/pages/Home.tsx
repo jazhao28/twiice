@@ -9,6 +9,7 @@ import {
   Animated,
   Dimensions,
   ScrollView,
+  Linking,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -106,6 +107,14 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
   useEffect(() => {
     setMatchIndex(0);
   }, [flowState, similarItems.length]);
+
+  // Fire the native OS permission dialog directly when status is undetermined.
+  // This avoids a custom pre-permission screen, which Apple rejects under 5.1.1(iv).
+  useEffect(() => {
+    if (cameraPermission && !cameraPermission.granted && cameraPermission.canAskAgain) {
+      requestCameraPermission();
+    }
+  }, [cameraPermission?.status]);
 
   const pickFromLibrary = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -217,27 +226,28 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
   // ── Idle / Camera ────────────────────────────────────────────────────────
   if (flowState === 'idle') {
-    // Permission not yet determined — request it
-    if (!cameraPermission) {
+    // Permission status not yet loaded, or the native dialog is about to appear —
+    // show nothing so the OS dialog fires without any custom pre-screen.
+    if (!cameraPermission || (!cameraPermission.granted && cameraPermission.canAskAgain)) {
       return <View style={styles.container} />;
     }
 
-    // Permission denied — show fallback
+    // Permission permanently denied — direct user to Settings (no "Grant Access" button).
     if (!cameraPermission.granted) {
       return (
         <SafeAreaView style={styles.container} edges={['top']}>
           <View style={styles.permissionInner}>
             <Ionicons name="camera-outline" size={56} color={theme.darkGrey} style={{ marginBottom: 16 }} />
-            <Text style={styles.permissionTitle}>Camera Access Needed</Text>
+            <Text style={styles.permissionTitle}>Camera Access Denied</Text>
             <Text style={styles.permissionSub}>
-              Allow camera access to scan items from your closet.
+              To scan items, enable camera access for twiice in Settings.
             </Text>
             <TouchableOpacity
               style={styles.permissionBtn}
-              onPress={requestCameraPermission}
+              onPress={() => Linking.openSettings()}
               activeOpacity={0.75}
             >
-              <Text style={styles.permissionBtnText}>Grant Access</Text>
+              <Text style={styles.permissionBtnText}>Open Settings</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.permissionBtn, styles.permissionBtnSecondary]}
