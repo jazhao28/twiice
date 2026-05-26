@@ -19,9 +19,10 @@ import { useTheme } from '../context/ThemeContext';
 
 interface LoginProps {
   onLoginSuccess: (user: { id: string; email: string; name: string; picture?: string }) => void;
+  onGuestMode: () => void;
 }
 
-export default function Login({ onLoginSuccess }: LoginProps) {
+export default function Login({ onLoginSuccess, onGuestMode }: LoginProps) {
   const { theme, isDark } = useTheme();
   const styles = getStyles(theme, isDark);
   const [verifying, setVerifying] = useState(false);
@@ -103,6 +104,9 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           onError={handleError}
           text="Log in with Apple"
         />
+        <TouchableOpacity onPress={onGuestMode} activeOpacity={0.7} style={styles.guestBtn}>
+          <Text style={styles.guestBtnText}>Continue without an account</Text>
+        </TouchableOpacity>
       </View>
       </Animated.View>
     </SafeAreaView>
@@ -145,5 +149,16 @@ const getStyles = (theme: any, _isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 36,
     gap: 12,
+  },
+  guestBtn: {
+    marginTop: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+  },
+  guestBtnText: {
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    color: theme.darkGrey ?? '#888',
+    textDecorationLine: 'underline',
   },
 });

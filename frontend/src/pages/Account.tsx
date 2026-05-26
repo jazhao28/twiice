@@ -34,6 +34,21 @@ export default function Account({ user, onLogout, itemCount }: AccountProps) {
   const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
 
+  if (!user) {
+    return (
+      <SafeAreaView style={[styles.container, styles.centred]} edges={['top']}>
+        <Ionicons name="person-circle-outline" size={64} color={theme.darkGrey} style={{ marginBottom: 16 }} />
+        <Text style={styles.guestTitle}>You're browsing as a guest</Text>
+        <Text style={styles.guestSub}>
+          Sign in to save items, compare your closet, and track your impact.
+        </Text>
+        <TouchableOpacity style={styles.signInBtn} onPress={onLogout} activeOpacity={0.75}>
+          <Text style={styles.signInBtnText}>Sign In</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* ── Header ── */}
@@ -108,6 +123,40 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     flex: 1,
     backgroundColor: theme.background,
     alignItems: 'center',
+  },
+  centred: {
+    justifyContent: 'center',
+  },
+  guestTitle: {
+    fontSize: 20,
+    fontFamily: fonts.bold,
+    color: theme.primary,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  guestSub: {
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: theme.darkGrey,
+    textAlign: 'center',
+    paddingHorizontal: 40,
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  signInBtn: {
+    width: SCREEN_WIDTH - layout.marginHorizontal * 2,
+    height: 56,
+    borderRadius: 10,
+    backgroundColor: theme.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 4,
+    borderBottomColor: theme.primaryDark,
+  },
+  signInBtnText: {
+    fontSize: 16,
+    fontFamily: fonts.bold,
+    color: theme.textOnPrimary,
   },
   header: {
     flexDirection: 'row',

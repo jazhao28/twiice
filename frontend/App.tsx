@@ -69,6 +69,7 @@ function InnerApp() {
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string>('');
   const [screen, setScreen] = useState<Screen>('upload');
@@ -124,7 +125,16 @@ function InnerApp() {
     });
   };
 
+  const handleGuestMode = () => {
+    setIsGuest(true);
+  };
+
   const handleLogout = () => {
+    if (isGuest) {
+      setIsGuest(false);
+      setScreen('upload');
+      return;
+    }
     Alert.alert(
       'Sign Out',
       'Are you sure you want to sign out?',
@@ -167,18 +177,18 @@ function InnerApp() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !isGuest) {
     return (
       <SafeAreaProvider>
         <View style={[styles.container, { backgroundColor: theme.background }]}>
           <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
-          <Login onLoginSuccess={handleLoginSuccess} />
+          <Login onLoginSuccess={handleLoginSuccess} onGuestMode={handleGuestMode} />
         </View>
       </SafeAreaProvider>
     );
   }
 
-  if (!hasSeenOnboarding) {
+  if (!hasSeenOnboarding && !isGuest) {
     return (
       <SafeAreaProvider>
         <View style={[styles.container, { backgroundColor: theme.background }]}>

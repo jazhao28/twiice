@@ -138,6 +138,10 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
   const confirmCompare = async () => {
     if (!selectedImage) return;
+    if (!accessToken) {
+      Alert.alert('Sign In Required', 'Create a free account to compare items against your closet.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setFlowState('comparing');
     setErrorMessage(null);
@@ -192,6 +196,10 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
   const handleAddToCloset = async () => {
     if (!selectedImage || savingToCloset || savedToCloset) return;
+    if (!accessToken) {
+      Alert.alert('Sign In Required', 'Create a free account to save items to your closet.');
+      return;
+    }
     setSavingToCloset(true);
     try {
       const res = await uploadImage(selectedImage, accessToken, true, 'Clothing');
