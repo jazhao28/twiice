@@ -168,7 +168,7 @@ def delete_account(current_user):
     user_id = current_user["user_id"]
     try:
         from database.supabase_client import supabase
-        from storage.aws_s3 import delete_image
+        from storage.aws_s3 import delete_image, purge_user_closet
 
         # Fetch all image IDs for this user (no pagination — we want all of them)
         res = supabase.table("closet_items") \
@@ -185,6 +185,14 @@ def delete_account(current_user):
                         "Could not delete item %s during account deletion for user %s: %s",
                         item["image_id"], user_id, exc,
                     )
+
+        # Ensure no rows remain if delete_image failed mid-pipeline (e.g. ANN/pgvector errors).
+        purged = purge_user_closet(user_id)
+        if purged:
+            logger.warning(
+                "Account deletion force-purged %d closet item(s) for user %s after partial failures",
+                purged, user_id,
+            )
 
         delete_user(user_id)
         print(f"✅ Account deleted: {user_id}")

@@ -9,7 +9,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from database.supabase_client import supabase  
-from pipeline.process_image import add_to_index, remove_from_index
 
 load_dotenv(Path(__file__).parent.parent / '.env')
 
@@ -113,6 +112,7 @@ def _delete_supabase_row(user_id, image_id):
     return True
 
 def upload_image(image_file, user_id, image_id, save_to_closet=True, category='Clothing', name=None, description=None):
+    from pipeline.process_image import add_to_index, remove_from_index
     s3_key = f"users/{user_id}/images/{image_id}.jpg"
     thumb_key = f"users/{user_id}/thumbs/{image_id}.jpg"
     s3 = get_s3_client()
@@ -226,7 +226,41 @@ def list_user_images(user_id, page=1, page_size=20):
         logger.error(f"Failed to list images from DB: {e}")
         return []
 
+def purge_user_closet(user_id: str) -> int:
+    """
+    Remove any remaining closet_items rows for a user and best-effort S3 cleanup.
+    Used after account deletion when per-item delete_image may fail (e.g. ANN/pgvector errors).
+    """
+    res = (
+        supabase.table("closet_items")
+        .select("image_id, s3_key, thumbnail_key")
+        .eq("user_id", user_id)
+        .execute()
+    )
+    remaining = res.data or []
+    if not remaining:
+        return 0
+
+    s3 = get_s3_client()
+    for item in remaining:
+        image_id = item.get("image_id", "unknown")
+        for label, key_name in (("main", "s3_key"), ("thumbnail", "thumbnail_key")):
+            key_value = item.get(key_name)
+            if key_value:
+                _delete_s3_object(s3, key_value, image_id, label)
+
+    (
+        supabase.table("closet_items")
+        .delete()
+        .eq("user_id", user_id)
+        .execute()
+    )
+    logger.info("Purged %d remaining closet_items for user_id=%s", len(remaining), user_id)
+    return len(remaining)
+
+
 def delete_image(user_id, image_id):
+    from pipeline.process_image import remove_from_index
     ann_removed = False
     s3_deleted = []
 
