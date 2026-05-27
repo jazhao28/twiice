@@ -138,16 +138,22 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
   const confirmCompare = async () => {
     if (!selectedImage) return;
-    if (!accessToken) {
-      Alert.alert('Sign In Required', 'Create a free account to compare items against your closet.');
-      return;
-    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setFlowState('comparing');
     setErrorMessage(null);
     setSimilarItems([]);
     setSavedToCloset(false);
     setSavingToCloset(false);
+
+    // Guest mode: no closet to compare against — show empty results after animation
+    if (!accessToken) {
+      setTimeout(() => {
+        setClosetItems([]);
+        setSimilarItems([]);
+        setFlowState('results');
+      }, 2000);
+      return;
+    }
 
     try {
       const [closetResponse, compareResponse] = await Promise.all([
@@ -521,10 +527,10 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
                 </View>
                 <View style={styles.matchedItemTextSpacer} />
                 <Text style={[styles.matchedItemName, flowState === 'error' && { color: theme.error }]} numberOfLines={2} ellipsizeMode="tail">
-                  {flowState === 'error' ? 'Something went wrong' : 'No Match Found'}
+                  {flowState === 'error' ? 'Something went wrong' : !accessToken ? 'No closet yet' : 'No Match Found'}
                 </Text>
                 <Text style={[styles.matchedItemScore, flowState === 'error' && { color: theme.error, fontSize: 13, opacity: 0.8 }]}>
-                  {flowState === 'error' && errorMessage ? errorMessage : '0% match'}
+                  {flowState === 'error' && errorMessage ? errorMessage : !accessToken ? 'Sign in to build your closet' : '0% match'}
                 </Text>
               </View>
             )}
