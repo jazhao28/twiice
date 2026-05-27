@@ -5,9 +5,12 @@ import jwt
 from jwt import PyJWKClient
 import os
 from app.utils.auth import generate_jwt_token, require_auth
-from app.services.user_service import find_or_create_user, find_or_create_user_apple, get_user_by_id
+from app.services.user_service import find_or_create_user, find_or_create_user_apple, get_user_by_id, delete_user
+
+import logging
 
 auth_bp = Blueprint("auth", __name__)
+logger = logging.getLogger(__name__)
 
 GOOGLE_IOS_CLIENT_ID = os.getenv("GOOGLE_IOS_CLIENT_ID", "301135676819-ps70s016h6lrun5full1bch1ccrqdfhm.apps.googleusercontent.com")
 APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "com.closetlens.app")
@@ -150,6 +153,46 @@ def verify_apple_token():
     except Exception as e:
         print(f"❌ Apple authentication error: {e}")
         return jsonify({"error": "Authentication failed"}), 500
+
+
+@auth_bp.route("/auth/account", methods=["DELETE"])
+@require_auth
+def delete_account(current_user):
+    """
+    Permanently delete the authenticated user's account and all their closet data.
+
+    Deletes:
+    - All closet items (S3 objects + ANN index entries + Supabase rows)
+    - The user record from the local users store
+    """
+    user_id = current_user["user_id"]
+    try:
+        from database.supabase_client import supabase
+        from storage.aws_s3 import delete_image
+
+        # Fetch all image IDs for this user (no pagination — we want all of them)
+        res = supabase.table("closet_items") \
+            .select("image_id") \
+            .eq("user_id", user_id) \
+            .execute()
+
+        if res.data:
+            for item in res.data:
+                try:
+                    delete_image(user_id, item["image_id"])
+                except Exception as exc:
+                    logger.warning(
+                        "Could not delete item %s during account deletion for user %s: %s",
+                        item["image_id"], user_id, exc,
+                    )
+
+        delete_user(user_id)
+        print(f"✅ Account deleted: {user_id}")
+        return jsonify({"deleted": True}), 200
+
+    except Exception as e:
+        logger.exception("Account deletion failed for user %s", user_id)
+        return jsonify({"error": f"Account deletion failed: {str(e)}"}), 500
 
 
 @auth_bp.route("/auth/me", methods=["GET"])
