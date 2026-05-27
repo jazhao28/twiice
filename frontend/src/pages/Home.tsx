@@ -108,6 +108,14 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
     setMatchIndex(0);
   }, [flowState, similarItems.length]);
 
+  // Fire the native OS permission dialog directly when status is undetermined.
+  // This avoids a custom pre-permission screen, which Apple rejects under 5.1.1(iv).
+  useEffect(() => {
+    if (cameraPermission && !cameraPermission.granted && cameraPermission.canAskAgain) {
+      requestCameraPermission();
+    }
+  }, [cameraPermission?.status]);
+
   const pickFromLibrary = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
@@ -232,41 +240,29 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
   // ── Idle / Camera ────────────────────────────────────────────────────────
   if (flowState === 'idle') {
-    // Permission not yet determined — request it
-    if (!cameraPermission) {
+    // Permission status not yet loaded, or the native dialog is about to appear —
+    // show nothing so the OS dialog fires without any custom pre-screen.
+    if (!cameraPermission || (!cameraPermission.granted && cameraPermission.canAskAgain)) {
       return <View style={styles.container} />;
     }
 
-    // Permission not granted — differentiate "can still ask" vs permanently denied
+    // Permission permanently denied — direct user to Settings (no custom pre-screen).
     if (!cameraPermission.granted) {
-      const canAsk = cameraPermission.canAskAgain;
       return (
         <SafeAreaView style={styles.container} edges={['top']}>
           <View style={styles.permissionInner}>
             <Ionicons name="camera-outline" size={56} color={theme.darkGrey} style={{ marginBottom: 16 }} />
-            <Text style={styles.permissionTitle}>Camera Access</Text>
+            <Text style={styles.permissionTitle}>Camera Access Denied</Text>
             <Text style={styles.permissionSub}>
-              {canAsk
-                ? 'Camera access lets you scan items to compare against your closet.'
-                : 'Camera access is disabled. Enable it in Settings, or upload a photo from your library.'}
+              To scan items, enable camera access for twiice in Settings.
             </Text>
-            {canAsk ? (
-              <TouchableOpacity
-                style={styles.permissionBtn}
-                onPress={requestCameraPermission}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.permissionBtnText}>Continue</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={styles.permissionBtn}
-                onPress={() => Linking.openSettings()}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.permissionBtnText}>Open Settings</Text>
-              </TouchableOpacity>
-            )}
+            <TouchableOpacity
+              style={styles.permissionBtn}
+              onPress={() => Linking.openSettings()}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.permissionBtnText}>Open Settings</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={[styles.permissionBtn, styles.permissionBtnSecondary]}
               onPress={pickFromLibrary}
