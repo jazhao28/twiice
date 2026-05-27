@@ -9,6 +9,7 @@ import {
   Animated,
   Dimensions,
   ScrollView,
+  Linking,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -236,23 +237,36 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
       return <View style={styles.container} />;
     }
 
-    // Permission denied — show fallback
+    // Permission not granted — differentiate "can still ask" vs permanently denied
     if (!cameraPermission.granted) {
+      const canAsk = cameraPermission.canAskAgain;
       return (
         <SafeAreaView style={styles.container} edges={['top']}>
           <View style={styles.permissionInner}>
             <Ionicons name="camera-outline" size={56} color={theme.darkGrey} style={{ marginBottom: 16 }} />
-            <Text style={styles.permissionTitle}>Camera Access Needed</Text>
+            <Text style={styles.permissionTitle}>Camera Access</Text>
             <Text style={styles.permissionSub}>
-              Allow camera access to scan items from your closet.
+              {canAsk
+                ? 'Camera access lets you scan items to compare against your closet.'
+                : 'Camera access is disabled. Enable it in Settings, or upload a photo from your library.'}
             </Text>
-            <TouchableOpacity
-              style={styles.permissionBtn}
-              onPress={requestCameraPermission}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.permissionBtnText}>Grant Access</Text>
-            </TouchableOpacity>
+            {canAsk ? (
+              <TouchableOpacity
+                style={styles.permissionBtn}
+                onPress={requestCameraPermission}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.permissionBtnText}>Continue</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.permissionBtn}
+                onPress={() => Linking.openSettings()}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.permissionBtnText}>Open Settings</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={[styles.permissionBtn, styles.permissionBtnSecondary]}
               onPress={pickFromLibrary}
