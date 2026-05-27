@@ -1,6 +1,7 @@
-import React from 'react';
-import { View, TouchableOpacity, Text, StyleSheet, Image, Dimensions } from 'react-native';
+import React, { useRef, useEffect } from 'react';
+import { View, TouchableOpacity, Text, StyleSheet, Image, Dimensions, Animated } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { fonts } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 
@@ -11,11 +12,9 @@ interface NavbarProps {
   onChangeScreen: (screen: Screen) => void;
 }
 
-/** Sit the pill closer to the home edge while keeping a minimum touch margin */
 function navBarBottomPadding(insetBottom: number): number {
   if (insetBottom <= 0) return 6;
   if (insetBottom < 16) return Math.max(insetBottom, 6);
-  // Notched phones: use part of the safe area so the bar reads visually lower
   return Math.max(Math.round(insetBottom * 0.45), 10);
 }
 
@@ -23,51 +22,74 @@ export default function Navbar({ activeScreen, onChangeScreen }: NavbarProps) {
   const { theme, isDark } = useTheme();
   const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
-  
+
   const scanActive    = activeScreen === 'upload';
   const closetActive  = activeScreen === 'closet';
   const profileActive = activeScreen === 'account';
+
+  const scanScale    = useRef(new Animated.Value(scanActive    ? 1 : 0.88)).current;
+  const closetScale  = useRef(new Animated.Value(closetActive  ? 1 : 0.88)).current;
+  const accountScale = useRef(new Animated.Value(profileActive ? 1 : 0.88)).current;
+
+  useEffect(() => {
+    const spring = (anim: Animated.Value, active: boolean) =>
+      Animated.spring(anim, { toValue: active ? 1 : 0.88, useNativeDriver: true, tension: 280, friction: 20 }).start();
+    spring(scanScale,    activeScreen === 'upload');
+    spring(closetScale,  activeScreen === 'closet');
+    spring(accountScale, activeScreen === 'account');
+  }, [activeScreen, scanScale, closetScale, accountScale]);
+
+  const handlePress = (screen: Screen) => {
+    Haptics.selectionAsync();
+    onChangeScreen(screen);
+  };
 
   return (
     <View style={[styles.wrapper, { paddingBottom: navBarBottomPadding(insets.bottom) }]}>
       <View style={styles.bar}>
         <TouchableOpacity
           style={[styles.tab, scanActive && styles.tabActive]}
-          onPress={() => onChangeScreen('upload')}
-          activeOpacity={1}
+          onPress={() => handlePress('upload')}
+          activeOpacity={0.8}
         >
-          <Image
-            source={scanActive ? require('../../assets/icons/camera_active.png') : require('../../assets/icons/camera_inactive.png')}
-            style={[styles.icon, { tintColor: scanActive ? theme.textOnPrimary : theme.primary }]}
-            resizeMode="contain"
-          />
-          <Text style={[styles.label, scanActive && styles.labelActive]}>Scan</Text>
+          <Animated.View style={[styles.tabInner, { transform: [{ scale: scanScale }] }]}>
+            <Image
+              source={scanActive ? require('../../assets/icons/camera_active.png') : require('../../assets/icons/camera_inactive.png')}
+              style={[styles.icon, { tintColor: scanActive ? theme.textOnPrimary : theme.primary }]}
+              resizeMode="contain"
+            />
+            <Text style={[styles.label, scanActive && styles.labelActive]}>Scan</Text>
+          </Animated.View>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.tab, closetActive && styles.tabActive]}
-          onPress={() => onChangeScreen('closet')}
-          activeOpacity={1}
+          onPress={() => handlePress('closet')}
+          activeOpacity={0.8}
         >
-          <Image
-            source={closetActive ? require('../../assets/icons/hanger_active.png') : require('../../assets/icons/hanger_inactive.png')}
-            style={[styles.icon, { tintColor: closetActive ? theme.textOnPrimary : theme.primary }]}
-            resizeMode="contain"
-          />
-          <Text style={[styles.label, closetActive && styles.labelActive]}>Closet</Text>
+          <Animated.View style={[styles.tabInner, { transform: [{ scale: closetScale }] }]}>
+            <Image
+              source={closetActive ? require('../../assets/icons/hanger_active.png') : require('../../assets/icons/hanger_inactive.png')}
+              style={[styles.icon, { tintColor: closetActive ? theme.textOnPrimary : theme.primary }]}
+              resizeMode="contain"
+            />
+            <Text style={[styles.label, closetActive && styles.labelActive]}>Closet</Text>
+          </Animated.View>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.tab, profileActive && styles.tabActive]}
-          onPress={() => onChangeScreen('account')}
-          activeOpacity={1}
+          onPress={() => handlePress('account')}
+          activeOpacity={0.8}
         >
-          <Image
-            source={profileActive ? require('../../assets/icons/profile_active.png') : require('../../assets/icons/profile_inactive.png')}
-            style={[styles.icon, { transform: [{ scale: 0.8 }], tintColor: profileActive ? theme.textOnPrimary : theme.primary }]}
-            resizeMode="contain"
-          />
-          <Text style={[styles.label, profileActive && styles.labelActive]}>Profile</Text>
+          <Animated.View style={[styles.tabInner, { transform: [{ scale: accountScale }] }]}>
+            <Image
+              source={profileActive ? require('../../assets/icons/profile_active.png') : require('../../assets/icons/profile_inactive.png')}
+              style={[styles.icon, { transform: [{ scale: 0.8 }], tintColor: profileActive ? theme.textOnPrimary : theme.primary }]}
+              resizeMode="contain"
+            />
+            <Text style={[styles.label, profileActive && styles.labelActive]}>Profile</Text>
+          </Animated.View>
         </TouchableOpacity>
       </View>
     </View>
@@ -84,11 +106,11 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: theme.background,
     width: SCREEN_WIDTH - 40,
-    height: 64, // Increased height
+    height: 64,
     borderRadius: 88.06,
     borderWidth: 2,
     borderColor: theme.primary,
-    padding: 3, // Reduced padding so active pill takes more space
+    padding: 3,
     alignItems: 'center',
     shadowColor: isDark ? 'transparent' : '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -99,13 +121,17 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   tab: {
     flex: 1,
     height: '100%',
-    alignItems: 'center', // Back to column
+    alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 88.06, // Large pill shaped
-    gap: 2,
+    borderRadius: 88.06,
   },
   tabActive: {
     backgroundColor: theme.primary,
+  },
+  tabInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
   icon: {
     width: 28.18,
@@ -116,7 +142,6 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     fontFamily: fonts.regular,
     lineHeight: 14.09,
     color: theme.primary,
-    marginTop: 2,
     textAlign: 'center',
   },
   labelActive: {

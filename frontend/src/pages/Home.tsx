@@ -41,6 +41,7 @@ const MATCH_SLIDE_HEIGHT_CAROUSEL = MATCH_SLIDE_HEIGHT_SINGLE - MATCH_DOTS_AREA;
 interface HomeProps {
   onGoToCloset: () => void;
   accessToken: string;
+  onAddedToCloset?: () => void;
 }
 
 interface SimilarItem {
@@ -54,7 +55,7 @@ interface SimilarItem {
 
 type FlowState = 'idle' | 'preview' | 'comparing' | 'results' | 'error';
 
-export default function Home({ onGoToCloset, accessToken }: HomeProps) {
+export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: HomeProps) {
   const { theme, isDark } = useTheme();
   const styles = getStyles(theme, isDark);
   const insets = useSafeAreaInsets();
@@ -196,6 +197,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
       const res = await uploadImage(selectedImage, accessToken, true, 'Clothing');
       setSavedToCloset(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      onAddedToCloset?.();
       if (res.indexed === false) {
         setSuccessMessage("Saved! Similarity search may take a moment.");
       } else {
@@ -233,14 +235,14 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
             <TouchableOpacity
               style={styles.permissionBtn}
               onPress={requestCameraPermission}
-              activeOpacity={1}
+              activeOpacity={0.75}
             >
               <Text style={styles.permissionBtnText}>Grant Access</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.permissionBtn, styles.permissionBtnSecondary]}
               onPress={pickFromLibrary}
-              activeOpacity={1}
+              activeOpacity={0.75}
             >
               <Text style={styles.permissionBtnTextSecondary}>Upload from Library</Text>
             </TouchableOpacity>
@@ -271,7 +273,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         {/* Item 3: Action Controls Row */}
         <View style={styles.cameraControlsRow}>
           {/* Library icon (Left) */}
-          <TouchableOpacity style={styles.libraryBtnCircle} onPress={pickFromLibrary} activeOpacity={1}>
+          <TouchableOpacity style={styles.libraryBtnCircle} onPress={pickFromLibrary} activeOpacity={0.75}>
             <Image 
               source={require('../../assets/icons/add_image_icon.png')} 
               style={[{ width: 68, height: 68 }, { tintColor: theme.primary }]} 
@@ -280,7 +282,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
           </TouchableOpacity>
 
           {/* Shutter (Center) */}
-          <TouchableOpacity onPress={takePicture} activeOpacity={1} style={styles.shutterBtnCircle}>
+          <TouchableOpacity onPress={takePicture} activeOpacity={0.75} style={styles.shutterBtnCircle}>
             <Image 
               source={require('../../assets/icons/shutter.png')} 
               style={{ width: 93, height: 93 }} 
@@ -317,10 +319,10 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
 
         {/* Item 3: Action Controls Row */}
         <View style={styles.previewControlsRow}>
-          <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={1}>
+          <TouchableOpacity style={styles.cancelCircle} onPress={reset} activeOpacity={0.75}>
             <Ionicons name="close" size={48} color={theme.textOnPrimary} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={1}>
+          <TouchableOpacity style={styles.confirmCircle} onPress={confirmCompare} activeOpacity={0.75}>
             <Ionicons name="checkmark" size={48} color={theme.textOnPrimary} />
           </TouchableOpacity>
         </View>
@@ -364,11 +366,11 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
         {/* Item 1: Your Matches Header */}
         <View style={styles.resultsHeaderContainer}>
           <View style={styles.resultsOverlayHeader}>
-            <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={1}>
+            <TouchableOpacity onPress={reset} style={styles.resultsBackCircle} activeOpacity={0.75}>
               <Ionicons name="arrow-back" size={24} color={theme.primary} />
             </TouchableOpacity>
             <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
-            <TouchableOpacity onPress={confirmCompare} activeOpacity={1}>
+            <TouchableOpacity onPress={confirmCompare} activeOpacity={0.75}>
               <Image 
                 source={require('../../assets/icons/refresh.png')} 
                 style={[ { width: 28, height: 28 }, { tintColor: theme.primary } ]}
@@ -447,6 +449,9 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                                 {match.name || 'Unnamed Item'}
                               </Text>
                               <Text style={[styles.matchedItemScore, { color: scoreColor }]}>{pct}% match</Text>
+                              <View style={styles.matchScoreTrack}>
+                                <View style={[styles.matchScoreBarFill, { width: `${pct}%`, backgroundColor: scoreColor }]} />
+                              </View>
                             </TouchableOpacity>
                           );
                         })}
@@ -488,6 +493,12 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
                     }]}>
                       {Math.round(topThreeMatches[0].score * 100)}% match
                     </Text>
+                    <View style={styles.matchScoreTrack}>
+                      <View style={[styles.matchScoreBarFill, {
+                        width: `${Math.round(topThreeMatches[0].score * 100)}%`,
+                        backgroundColor: topThreeMatches[0].score >= 0.85 ? theme.confirmation : topThreeMatches[0].score >= 0.75 ? theme.warning : theme.darkGrey,
+                      }]} />
+                    </View>
                   </TouchableOpacity>
                 )}
               </>
@@ -520,7 +531,7 @@ export default function Home({ onGoToCloset, accessToken }: HomeProps) {
               (savedToCloset || savingToCloset) && styles.addToClosetBtnDisabled,
             ]}
             onPress={handleAddToCloset}
-            activeOpacity={1}
+            activeOpacity={0.75}
             disabled={savedToCloset || savingToCloset}
           >
             {savedToCloset ? (
@@ -627,7 +638,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     position: 'absolute',
     width: 40,
     height: 40,
-    borderColor: theme.background,
+    borderColor: '#FFFFFF',
   },
   topLeft: {
     top: 32,
@@ -916,9 +927,9 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   matchedItemBox: {
     width: 316,
     height: MATCH_CARD_HEIGHT,
-    backgroundColor: theme.background,
-    borderWidth: 2,
-    borderColor: theme.primary,
+    backgroundColor: theme.backgroundMuted,
+    borderWidth: 1.5,
+    borderColor: theme.cardBorder,
     borderRadius: 42.99,
     alignItems: 'center',
     marginTop: -MATCH_CARD_OVERLAP,
@@ -942,16 +953,14 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
-  /** Pushes title + % into the lower third (reference card) */
   matchedItemTextSpacer: {
-    flex: 1,
-    minHeight: 16,
+    height: 16,
     width: '100%',
   },
   matchedItemThumbContainer: {
-    width: 160,
+    width: 200,
     backgroundColor: theme.backgroundMuted,
-    borderRadius: 10.75,
+    borderRadius: 18,
     overflow: 'hidden',
   },
   matchedItemThumbTall: {
@@ -992,22 +1001,34 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     color: theme.textOnPrimary,
   },
   matchedItemName: {
-    fontSize: 22,
+    fontSize: 18,
     fontFamily: fonts.bold,
-    color: theme.primary,
+    color: theme.textPrimary,
     textAlign: 'center',
-    lineHeight: 26,
-    marginBottom: 6,
+    lineHeight: 24,
+    marginBottom: 4,
     paddingHorizontal: 8,
     maxWidth: MATCH_CAROUSEL_WIDTH - 8,
   },
   matchedItemScore: {
-    fontSize: 18,
+    fontSize: 14,
     fontFamily: fonts.medium,
     opacity: 0.9,
-    lineHeight: 22,
+    lineHeight: 20,
     textAlign: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
+  },
+  matchScoreTrack: {
+    width: 200,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  matchScoreBarFill: {
+    height: 6,
+    borderRadius: 3,
   },
   matchDotsRow: {
     flexDirection: 'row',

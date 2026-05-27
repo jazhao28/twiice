@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Image,
   TouchableOpacity,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
@@ -24,6 +25,11 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   const { theme, isDark } = useTheme();
   const styles = getStyles(theme, isDark);
   const [verifying, setVerifying] = useState(false);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
+  }, [fadeAnim]);
 
   const handleGoogleSignIn = async (idToken: string) => {
     setVerifying(true);
@@ -75,6 +81,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
       <View style={styles.brandingArea}>
         <Image
           source={require('../../assets/icons/hanger-logo.png')}
@@ -97,6 +104,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           text="Log in with Apple"
         />
       </View>
+      </Animated.View>
     </SafeAreaView>
   );
 }

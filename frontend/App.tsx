@@ -74,6 +74,8 @@ function InnerApp() {
   const [screen, setScreen] = useState<Screen>('upload');
   const [isLoading, setIsLoading] = useState(true);
   const [isPostLoginLoading, setIsPostLoginLoading] = useState(false);
+  const [closetItemCount, setClosetItemCount] = useState<number | null>(null);
+  const [closetRefreshKey, setClosetRefreshKey] = useState(0);
   // null = still loading from storage; false = show onboarding; true = skip
   const [hasSeenOnboarding, setHasSeenOnboardingState] = useState<boolean | null>(null);
 
@@ -194,14 +196,14 @@ function InnerApp() {
         {/* Home/camera is unmounted when not active so the camera releases properly */}
         {screen === 'upload' ? (
           <View style={styles.screen}>
-            <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} />
+            <Home onGoToCloset={() => setScreen('closet')} accessToken={accessToken} onAddedToCloset={() => setClosetRefreshKey(k => k + 1)} />
           </View>
         ) : null}
-        <View style={[styles.screen, screen !== 'closet' && styles.hidden]}>
-          <Closet user={user} accessToken={accessToken} onLogout={handleLogout} />
+        <View style={[StyleSheet.absoluteFillObject, screen !== 'closet' && { display: 'none' }]}>
+          <Closet user={user} accessToken={accessToken} onLogout={handleLogout} onItemCountChange={setClosetItemCount} refreshKey={closetRefreshKey} />
         </View>
-        <View style={[styles.screen, screen !== 'account' && styles.hidden]}>
-          <Account user={user} onLogout={handleLogout} />
+        <View style={[StyleSheet.absoluteFillObject, screen !== 'account' && { display: 'none' }]}>
+          <Account user={user} onLogout={handleLogout} accessToken={accessToken} itemCount={closetItemCount} />
         </View>
         <View style={styles.navbarLayer}>
           <Navbar activeScreen={screen} onChangeScreen={setScreen} />
@@ -219,9 +221,7 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
-  hidden: {
-    display: 'none',
-  },
+
   navbarLayer: {
     position: 'absolute',
     bottom: 0,

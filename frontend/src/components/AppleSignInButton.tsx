@@ -54,7 +54,7 @@ export function AppleSignInButton({
       style={[styles.button, loading && styles.buttonDisabled]}
       onPress={handlePress}
       disabled={loading}
-      activeOpacity={1}
+      activeOpacity={0.75}
     >
       {loading ? (
         <ActivityIndicator size="small" color={theme.textOnPrimary} />
