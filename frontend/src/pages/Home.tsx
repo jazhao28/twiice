@@ -9,6 +9,7 @@ import {
   Animated,
   Dimensions,
   ScrollView,
+  Linking,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -70,6 +71,8 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
   const [savedToCloset, setSavedToCloset] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [permissionStep, setPermissionStep] = useState(0);
+  const [hasOpenedCamera, setHasOpenedCamera] = useState(false);
   const cameraRef = useRef<CameraView>(null);
 
   const progressAnim = useRef(new Animated.Value(0)).current;
@@ -106,6 +109,9 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
   useEffect(() => {
     setMatchIndex(0);
   }, [flowState, similarItems.length]);
+
+  // Native camera permission is requested on-demand when the user clicks 'Open Camera'
+  // at the end of the onboarding slides, complying fully with Guideline 5.1.1(iv).
 
   const pickFromLibrary = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -144,6 +150,16 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
     setSimilarItems([]);
     setSavedToCloset(false);
     setSavingToCloset(false);
+
+    // Guest mode: no closet to compare against — show empty results after animation
+    if (!accessToken) {
+      setTimeout(() => {
+        setClosetItems([]);
+        setSimilarItems([]);
+        setFlowState('results');
+      }, 2000);
+      return;
+    }
 
     try {
       const [closetResponse, compareResponse] = await Promise.all([
@@ -192,6 +208,10 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
   const handleAddToCloset = async () => {
     if (!selectedImage || savingToCloset || savedToCloset) return;
+    if (!accessToken) {
+      Alert.alert('Sign In Required', 'Create a free account to save items to your closet.');
+      return;
+    }
     setSavingToCloset(true);
     try {
       const res = await uploadImage(selectedImage, accessToken, true, 'Clothing');
@@ -217,38 +237,130 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
   // ── Idle / Camera ────────────────────────────────────────────────────────
   if (flowState === 'idle') {
-    // Permission not yet determined — request it
+    // Permission status not yet loaded
     if (!cameraPermission) {
       return <View style={styles.container} />;
     }
 
-    // Permission denied — show fallback
-    if (!cameraPermission.granted) {
-      return (
-        <SafeAreaView style={styles.container} edges={['top']}>
-          <View style={styles.permissionInner}>
-            <Ionicons name="camera-outline" size={56} color={theme.darkGrey} style={{ marginBottom: 16 }} />
-            <Text style={styles.permissionTitle}>Camera Access Needed</Text>
-            <Text style={styles.permissionSub}>
-              Allow camera access to scan items from your closet.
-            </Text>
-            <TouchableOpacity
-              style={styles.permissionBtn}
-              onPress={requestCameraPermission}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.permissionBtnText}>Grant Access</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.permissionBtn, styles.permissionBtnSecondary]}
-              onPress={pickFromLibrary}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.permissionBtnTextSecondary}>Upload from Library</Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
-      );
+    // 💡 SIMULATOR TESTING TIP: Set 'forceShowOnboarding' to true below to force-render
+    // and click through the App Store-compliant onboarding slides directly in the iOS Simulator!
+    const forceShowOnboarding = false;
+
+    // Camera permission not yet granted (and check hasOpenedCamera so simulator testing can transition)
+    if ((!cameraPermission.granted || forceShowOnboarding) && !hasOpenedCamera) {
+      if (cameraPermission.canAskAgain) {
+        // Polite, non-pressuring multi-step explanation flow with easy library fallback
+        return (
+          <SafeAreaView style={styles.container} edges={['top']}>
+            <View style={styles.permissionInner}>
+              {/* Slide Content Box */}
+              <View style={styles.permissionSlideContent}>
+                {permissionStep === 0 && (
+                  <>
+                    <Ionicons name="camera-outline" size={64} color={theme.primary} style={{ marginBottom: 16 }} />
+                    <Text style={styles.permissionTitle}>Scan Your Clothes</Text>
+                    <Text style={styles.permissionSub}>
+                      ClosetLens scans clothing items in real-time to discover perfect combinations and outfits from your digital closet.
+                    </Text>
+                  </>
+                )}
+
+                {permissionStep === 1 && (
+                  <>
+                    <Ionicons name="shield-checkmark-outline" size={64} color={theme.primary} style={{ marginBottom: 16 }} />
+                    <Text style={styles.permissionTitle}>Secure & Private</Text>
+                    <Text style={styles.permissionSub}>
+                      We only access the camera while you are active on this screen. No photos are stored without your explicit action.
+                    </Text>
+                  </>
+                )}
+
+                {permissionStep === 2 && (
+                  <>
+                    <Ionicons name="sparkles-outline" size={64} color={theme.primary} style={{ marginBottom: 16 }} />
+                    <Text style={styles.permissionTitle}>Ready to Start?</Text>
+                    <Text style={styles.permissionSub}>
+                      Point your camera at any piece of clothing to instantly find matching styles from your wardrobe.
+                    </Text>
+                  </>
+                )}
+              </View>
+
+              {/* Pagination Indicators (Anchored directly under content) */}
+              <View style={styles.permissionDotsRow}>
+                <View style={[styles.permissionDot, permissionStep === 0 && styles.permissionDotActive]} />
+                <View style={[styles.permissionDot, permissionStep === 1 && styles.permissionDotActive]} />
+                <View style={[styles.permissionDot, permissionStep === 2 && styles.permissionDotActive]} />
+              </View>
+
+              {/* Action buttons stacked contiguously at the bottom using your exact button styles */}
+              <View style={styles.permissionActionsContainer}>
+                <TouchableOpacity
+                  style={styles.permissionBtn}
+                  onPress={async () => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    if (permissionStep < 2) {
+                      setPermissionStep(prev => prev + 1);
+                    } else {
+                      const res = await requestCameraPermission();
+                      if (res.granted) {
+                        setHasOpenedCamera(true);
+                      } else {
+                        // For simulator forceShowOnboarding testing, still let them pass to see the camera view
+                        setHasOpenedCamera(true);
+                      }
+                    }
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.permissionBtnText}>
+                    {permissionStep === 0 ? 'Next' : permissionStep === 1 ? 'Continue' : 'Open Camera'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.permissionBtn, styles.permissionBtnSecondary]}
+                  onPress={pickFromLibrary}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.permissionBtnTextSecondary}>Upload from Library</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </SafeAreaView>
+        );
+      } else {
+        // Permanently denied fallback
+        return (
+          <SafeAreaView style={styles.container} edges={['top']}>
+            <View style={styles.permissionInner}>
+              <View style={styles.permissionSlideContent}>
+                <Ionicons name="camera-outline" size={64} color={theme.darkGrey} style={{ marginBottom: 16 }} />
+                <Text style={styles.permissionTitle}>Camera Access Required</Text>
+                <Text style={styles.permissionSub}>
+                  To scan clothes, please enable camera access for twiice in your device Settings.
+                </Text>
+              </View>
+              <View style={styles.permissionActionsContainer}>
+                <TouchableOpacity
+                  style={styles.permissionBtn}
+                  onPress={() => Linking.openSettings()}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.permissionBtnText}>Open Settings</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.permissionBtn, styles.permissionBtnSecondary]}
+                  onPress={pickFromLibrary}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.permissionBtnTextSecondary}>Upload from Library</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </SafeAreaView>
+        );
+      }
     }
 
     // Camera ready — designed layout
@@ -274,26 +386,26 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
         <View style={styles.cameraControlsRow}>
           {/* Library icon (Left) */}
           <TouchableOpacity style={styles.libraryBtnCircle} onPress={pickFromLibrary} activeOpacity={0.75}>
-            <Image 
-              source={require('../../assets/icons/add_image_icon.png')} 
-              style={[{ width: 68, height: 68 }, { tintColor: theme.primary }]} 
-              resizeMode="contain" 
+            <Image
+              source={require('../../assets/icons/add_image_icon.png')}
+              style={[{ width: 68, height: 68 }, { tintColor: theme.primary }]}
+              resizeMode="contain"
             />
           </TouchableOpacity>
 
           {/* Shutter (Center) */}
           <TouchableOpacity onPress={takePicture} activeOpacity={0.75} style={styles.shutterBtnCircle}>
-            <Image 
-              source={require('../../assets/icons/shutter.png')} 
-              style={{ width: 93, height: 93 }} 
-              resizeMode="contain" 
+            <Image
+              source={require('../../assets/icons/shutter.png')}
+              style={{ width: 93, height: 93 }}
+              resizeMode="contain"
             />
           </TouchableOpacity>
 
           {/* Right Spacer */}
           <View style={styles.controlSpacer} />
         </View>
-        
+
         {/* Item 4: Reservation for bottom nav bar spacing */}
         <View style={styles.navBarReservation} />
       </SafeAreaView>
@@ -326,7 +438,7 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
             <Ionicons name="checkmark" size={48} color={theme.textOnPrimary} />
           </TouchableOpacity>
         </View>
-        
+
         {/* Item 4: Reservation for bottom nav bar spacing */}
         <View style={styles.navBarReservation} />
       </SafeAreaView>
@@ -342,9 +454,9 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.analyzingContainer}>
-          <Image 
-            source={require('../../assets/icons/socks.gif')} 
-            style={{ width: 143, height: 143 }} 
+          <Image
+            source={require('../../assets/icons/socks.gif')}
+            style={{ width: 143, height: 143 }}
             resizeMode="contain"
           />
           <Text style={styles.analyzingText}>Analyzing...</Text>
@@ -371,10 +483,10 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
             </TouchableOpacity>
             <Text style={styles.resultsOverlayTitle}>Your Matches</Text>
             <TouchableOpacity onPress={confirmCompare} activeOpacity={0.75}>
-              <Image 
-                source={require('../../assets/icons/refresh.png')} 
-                style={[ { width: 28, height: 28 }, { tintColor: theme.primary } ]}
-                resizeMode="contain" 
+              <Image
+                source={require('../../assets/icons/refresh.png')}
+                style={[{ width: 28, height: 28 }, { tintColor: theme.primary }]}
+                resizeMode="contain"
               />
             </TouchableOpacity>
           </View>
@@ -386,169 +498,169 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
           contentContainerStyle={styles.resultsScrollContent}
           showsVerticalScrollIndicator={false}
         >
-        <View style={styles.resultsBody}>
-          <View style={styles.yourMatchesBox}>
-            <Image
-              source={{ uri: selectedImage || undefined }}
-              style={StyleSheet.absoluteFillObject}
-              resizeMode="cover"
-              blurRadius={30}
-            />
-            <View style={[StyleSheet.absoluteFillObject, styles.yourMatchesBoxDim]} />
-            <Image
-              source={{ uri: selectedImage || undefined }}
-              style={styles.yourMatchesBoxForeground}
-              resizeMode="contain"
-            />
-          </View>
+          <View style={styles.resultsBody}>
+            <View style={styles.yourMatchesBox}>
+              <Image
+                source={{ uri: selectedImage || undefined }}
+                style={StyleSheet.absoluteFillObject}
+                resizeMode="cover"
+                blurRadius={30}
+              />
+              <View style={[StyleSheet.absoluteFillObject, styles.yourMatchesBoxDim]} />
+              <Image
+                source={{ uri: selectedImage || undefined }}
+                style={styles.yourMatchesBoxForeground}
+                resizeMode="contain"
+              />
+            </View>
 
-          {/* The Overlapping Match Card — layout matches design: image ~upper 60%, text in lower third */}
-          <View style={styles.matchedItemBox}>
-            {hasMatch ? (
-              <>
-                {topThreeMatches.length > 1 ? (
-                  <>
-                    <View style={styles.matchedItemCarouselStage}>
-                      <ScrollView
-                        horizontal
-                        pagingEnabled
-                        showsHorizontalScrollIndicator={false}
-                        style={styles.matchedItemCarousel}
-                        contentContainerStyle={styles.matchedItemCarouselContent}
-                        onMomentumScrollEnd={(e) => {
-                          const next = Math.round(e.nativeEvent.contentOffset.x / MATCH_CAROUSEL_WIDTH);
-                          setMatchIndex(Math.max(0, Math.min(next, topThreeMatches.length - 1)));
-                        }}
-                      >
-                        {topThreeMatches.map((match, i) => {
-                          const pct = Math.round(match.score * 100);
-                          const scoreColor = match.score >= 0.85 ? theme.confirmation : match.score >= 0.75 ? theme.warning : theme.darkGrey;
-                          return (
-                            <TouchableOpacity
-                              key={match.s3_key}
-                              style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_CAROUSEL }]}
-                              onPress={() => handleMatchPress(match)}
-                              activeOpacity={0.85}
-                            >
-                              <View style={styles.matchedItemThumbWrapper}>
-                                <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbCompact]}>
-                                  <Image
-                                    source={{ uri: match.thumbnail_url || match.url }}
-                                    style={{ width: '100%', height: '100%' }}
-                                    resizeMode="contain"
-                                  />
-                                </View>
-                                {i === 0 && (
-                                  <View style={styles.topMatchBadgeOverlay}>
-                                    <Text style={styles.topMatchBadgeText}>Top Match</Text>
+            {/* The Overlapping Match Card — layout matches design: image ~upper 60%, text in lower third */}
+            <View style={styles.matchedItemBox}>
+              {hasMatch ? (
+                <>
+                  {topThreeMatches.length > 1 ? (
+                    <>
+                      <View style={styles.matchedItemCarouselStage}>
+                        <ScrollView
+                          horizontal
+                          pagingEnabled
+                          showsHorizontalScrollIndicator={false}
+                          style={styles.matchedItemCarousel}
+                          contentContainerStyle={styles.matchedItemCarouselContent}
+                          onMomentumScrollEnd={(e) => {
+                            const next = Math.round(e.nativeEvent.contentOffset.x / MATCH_CAROUSEL_WIDTH);
+                            setMatchIndex(Math.max(0, Math.min(next, topThreeMatches.length - 1)));
+                          }}
+                        >
+                          {topThreeMatches.map((match, i) => {
+                            const pct = Math.round(match.score * 100);
+                            const scoreColor = match.score >= 0.85 ? theme.confirmation : match.score >= 0.75 ? theme.warning : theme.darkGrey;
+                            return (
+                              <TouchableOpacity
+                                key={match.s3_key}
+                                style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_CAROUSEL }]}
+                                onPress={() => handleMatchPress(match)}
+                                activeOpacity={0.85}
+                              >
+                                <View style={styles.matchedItemThumbWrapper}>
+                                  <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbCompact]}>
+                                    <Image
+                                      source={{ uri: match.thumbnail_url || match.url }}
+                                      style={{ width: '100%', height: '100%' }}
+                                      resizeMode="contain"
+                                    />
                                   </View>
-                                )}
-                              </View>
-                              <View style={styles.matchedItemTextSpacer} />
-                              <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
-                                {match.name || 'Unnamed Item'}
-                              </Text>
-                              <Text style={[styles.matchedItemScore, { color: scoreColor }]}>{pct}% match</Text>
-                              <View style={styles.matchScoreTrack}>
-                                <View style={[styles.matchScoreBarFill, { width: `${pct}%`, backgroundColor: scoreColor }]} />
-                              </View>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </ScrollView>
-                    </View>
-                    <View style={styles.matchDotsRow}>
-                      {topThreeMatches.map((_, i) => (
-                        <View
-                          key={`dot-${i}`}
-                          style={[styles.matchDot, i === matchIndex ? styles.matchDotActive : styles.matchDotInactive]}
-                        />
-                      ))}
-                    </View>
-                  </>
-                ) : (
-                  <TouchableOpacity
-                    style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}
-                    onPress={() => handleMatchPress(topThreeMatches[0])}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.matchedItemThumbWrapper}>
-                      <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]}>
-                        <Image
-                          source={{ uri: topThreeMatches[0].thumbnail_url || topThreeMatches[0].url }}
-                          style={{ width: '100%', height: '100%' }}
-                          resizeMode="contain"
-                        />
+                                  {i === 0 && (
+                                    <View style={styles.topMatchBadgeOverlay}>
+                                      <Text style={styles.topMatchBadgeText}>Top Match</Text>
+                                    </View>
+                                  )}
+                                </View>
+                                <View style={styles.matchedItemTextSpacer} />
+                                <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
+                                  {match.name || 'Unnamed Item'}
+                                </Text>
+                                <Text style={[styles.matchedItemScore, { color: scoreColor }]}>{pct}% match</Text>
+                                <View style={styles.matchScoreTrack}>
+                                  <View style={[styles.matchScoreBarFill, { width: `${pct}%`, backgroundColor: scoreColor }]} />
+                                </View>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </ScrollView>
                       </View>
-                      <View style={styles.topMatchBadgeOverlay}>
-                        <Text style={styles.topMatchBadgeText}>Top Match</Text>
+                      <View style={styles.matchDotsRow}>
+                        {topThreeMatches.map((_, i) => (
+                          <View
+                            key={`dot-${i}`}
+                            style={[styles.matchDot, i === matchIndex ? styles.matchDotActive : styles.matchDotInactive]}
+                          />
+                        ))}
                       </View>
-                    </View>
-                    <View style={styles.matchedItemTextSpacer} />
-                    <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
-                      {topThreeMatches[0].name || 'Unnamed Item'}
-                    </Text>
-                    <Text style={[styles.matchedItemScore, {
-                      color: topThreeMatches[0].score >= 0.85 ? theme.confirmation : topThreeMatches[0].score >= 0.75 ? theme.warning : theme.darkGrey
-                    }]}>
-                      {Math.round(topThreeMatches[0].score * 100)}% match
-                    </Text>
-                    <View style={styles.matchScoreTrack}>
-                      <View style={[styles.matchScoreBarFill, {
-                        width: `${Math.round(topThreeMatches[0].score * 100)}%`,
-                        backgroundColor: topThreeMatches[0].score >= 0.85 ? theme.confirmation : topThreeMatches[0].score >= 0.75 ? theme.warning : theme.darkGrey,
-                      }]} />
-                    </View>
-                  </TouchableOpacity>
-                )}
-              </>
-            ) : (
-              <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
-                <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall, styles.matchedItemThumbEmpty]}>
-                  <Ionicons
-                    name={flowState === 'error' ? 'alert-circle-outline' : 'search-outline'}
-                    size={48}
-                    color={flowState === 'error' ? theme.error : theme.darkGrey}
-                  />
+                    </>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}
+                      onPress={() => handleMatchPress(topThreeMatches[0])}
+                      activeOpacity={0.85}
+                    >
+                      <View style={styles.matchedItemThumbWrapper}>
+                        <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall]}>
+                          <Image
+                            source={{ uri: topThreeMatches[0].thumbnail_url || topThreeMatches[0].url }}
+                            style={{ width: '100%', height: '100%' }}
+                            resizeMode="contain"
+                          />
+                        </View>
+                        <View style={styles.topMatchBadgeOverlay}>
+                          <Text style={styles.topMatchBadgeText}>Top Match</Text>
+                        </View>
+                      </View>
+                      <View style={styles.matchedItemTextSpacer} />
+                      <Text style={styles.matchedItemName} numberOfLines={2} ellipsizeMode="tail">
+                        {topThreeMatches[0].name || 'Unnamed Item'}
+                      </Text>
+                      <Text style={[styles.matchedItemScore, {
+                        color: topThreeMatches[0].score >= 0.85 ? theme.confirmation : topThreeMatches[0].score >= 0.75 ? theme.warning : theme.darkGrey
+                      }]}>
+                        {Math.round(topThreeMatches[0].score * 100)}% match
+                      </Text>
+                      <View style={styles.matchScoreTrack}>
+                        <View style={[styles.matchScoreBarFill, {
+                          width: `${Math.round(topThreeMatches[0].score * 100)}%`,
+                          backgroundColor: topThreeMatches[0].score >= 0.85 ? theme.confirmation : topThreeMatches[0].score >= 0.75 ? theme.warning : theme.darkGrey,
+                        }]} />
+                      </View>
+                    </TouchableOpacity>
+                  )}
+                </>
+              ) : (
+                <View style={[styles.matchedItemStack, { height: MATCH_SLIDE_HEIGHT_SINGLE }]}>
+                  <View style={[styles.matchedItemThumbContainer, styles.matchedItemThumbTall, styles.matchedItemThumbEmpty]}>
+                    <Ionicons
+                      name={flowState === 'error' ? 'alert-circle-outline' : 'search-outline'}
+                      size={48}
+                      color={flowState === 'error' ? theme.error : theme.darkGrey}
+                    />
+                  </View>
+                  <View style={styles.matchedItemTextSpacer} />
+                  <Text style={[styles.matchedItemName, flowState === 'error' && { color: theme.error }]} numberOfLines={2} ellipsizeMode="tail">
+                    {flowState === 'error' ? 'Something went wrong' : !accessToken ? 'No closet yet' : 'No Match Found'}
+                  </Text>
+                  <Text style={[styles.matchedItemScore, flowState === 'error' && { color: theme.error, fontSize: 13, opacity: 0.8 }]}>
+                    {flowState === 'error' && errorMessage ? errorMessage : !accessToken ? 'Sign in to build your closet' : '0% match'}
+                  </Text>
                 </View>
-                <View style={styles.matchedItemTextSpacer} />
-                <Text style={[styles.matchedItemName, flowState === 'error' && { color: theme.error }]} numberOfLines={2} ellipsizeMode="tail">
-                  {flowState === 'error' ? 'Something went wrong' : 'No Match Found'}
-                </Text>
-                <Text style={[styles.matchedItemScore, flowState === 'error' && { color: theme.error, fontSize: 13, opacity: 0.8 }]}>
-                  {flowState === 'error' && errorMessage ? errorMessage : '0% match'}
-                </Text>
-              </View>
-            )}
+              )}
+            </View>
           </View>
-        </View>
 
-        {/* Add to closet action */}
-        <View style={[styles.addToClosetWrap, { marginTop: layout.sectionGap }]}>
-          <TouchableOpacity
-            style={[
-              styles.addToClosetBtn,
-              (savedToCloset || savingToCloset) && styles.addToClosetBtnDisabled,
-            ]}
-            onPress={handleAddToCloset}
-            activeOpacity={0.75}
-            disabled={savedToCloset || savingToCloset}
-          >
-            {savedToCloset ? (
-              <>
-                <Ionicons name="checkmark" size={20} color={theme.textOnPrimary} style={{ marginRight: 8 }} />
-                <Text style={styles.addToClosetBtnText}>Added to Closet</Text>
-              </>
-            ) : (
-              <Text style={styles.addToClosetBtnText}>
-                {savingToCloset ? 'Adding...' : 'Add to Closet'}
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
+          {/* Add to closet action */}
+          <View style={[styles.addToClosetWrap, { marginTop: layout.sectionGap }]}>
+            <TouchableOpacity
+              style={[
+                styles.addToClosetBtn,
+                (savedToCloset || savingToCloset) && styles.addToClosetBtnDisabled,
+              ]}
+              onPress={handleAddToCloset}
+              activeOpacity={0.75}
+              disabled={savedToCloset || savingToCloset}
+            >
+              {savedToCloset ? (
+                <>
+                  <Ionicons name="checkmark" size={20} color={theme.textOnPrimary} style={{ marginRight: 8 }} />
+                  <Text style={styles.addToClosetBtnText}>Added to Closet</Text>
+                </>
+              ) : (
+                <Text style={styles.addToClosetBtnText}>
+                  {savingToCloset ? 'Adding...' : 'Add to Closet'}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
 
-        {/* Spacing for Nav Bar */}
-        <View style={styles.navBarReservation} />
+          {/* Spacing for Nav Bar */}
+          <View style={styles.navBarReservation} />
         </ScrollView>
         <ErrorToast
           message={successMessage}
@@ -717,16 +829,23 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   permissionInner: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: layout.marginHorizontal,
-    paddingBottom: NAV_BAR_RESERVATION + layout.sectionGap,
-    gap: layout.marginBottom,
+    paddingTop: SCREEN_HEIGHT * 0.06,
+    paddingBottom: NAV_BAR_RESERVATION + 16,
+  },
+  permissionSlideContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+    width: '100%',
   },
   permissionTitle: {
     fontSize: 22,
     fontFamily: fonts.bold,
     color: theme.textPrimary,
-    marginBottom: 4,
+    textAlign: 'center',
+    marginBottom: 8,
   },
   permissionSub: {
     fontSize: 14,
@@ -734,7 +853,30 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     color: theme.darkGrey,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: layout.marginBottom,
+    paddingHorizontal: 8,
+  },
+  permissionDotsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    height: 24,
+    marginBottom: 20,
+  },
+  permissionDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: theme.cardBorder,
+  },
+  permissionDotActive: {
+    backgroundColor: theme.primary,
+    width: 24,
+  },
+  permissionActionsContainer: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 12,
   },
   permissionBtn: {
     width: '100%',

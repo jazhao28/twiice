@@ -376,6 +376,18 @@ export default function Closet({ user, accessToken, onLogout, onItemCountChange,
     );
   }, [deleteMode, openDetail]);
 
+  if (!accessToken) {
+    return (
+      <SafeAreaView style={[styles.container, styles.centred]} edges={['top']}>
+        <Ionicons name="shirt-outline" size={56} color={theme.darkGrey} style={{ marginBottom: 16 }} />
+        <Text style={styles.emptyTitle}>Your closet lives here</Text>
+        <Text style={{ fontSize: 14, fontFamily: fonts.regular, color: theme.darkGrey, textAlign: 'center', marginTop: 8, paddingHorizontal: 40 }}>
+          Sign in to build your closet and start preventing duplicate purchases.
+        </Text>
+      </SafeAreaView>
+    );
+  }
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
