@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -44,7 +45,12 @@ def find_similar_items(
     if image_bytes is None and text is None:
         raise ValueError("At least one of image_bytes or text must be provided.")
 
-    image_emb = get_image_embedding(image_bytes) if image_bytes is not None else None
+    if image_bytes is not None:
+        _t0 = time.time()
+        image_emb = get_image_embedding(image_bytes)
+        print(f"CLIP inference: {time.time() - _t0:.2f}s")
+    else:
+        image_emb = None
     text_emb = get_text_embedding(text) if text is not None else None
     query_vector = combine_embeddings(image_emb, text_emb, alpha=alpha)
 

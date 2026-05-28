@@ -27,8 +27,9 @@ def create_app() -> Flask:
 
     # Preload CLIP model at startup (avoids first-request delay)
     try:
+        print("Pre-loading CLIP model...")
         load_model()
-        print("CLIP model loaded successfully at startup.")
+        print("Model ready.")
     except Exception as e:
         print(f"Warning: Failed to preload CLIP model: {e}")
 
