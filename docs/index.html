@@ -77,7 +77,12 @@
     color: var(--primary);
     letter-spacing: -0.02em;
   }
-  .logo svg { width: 28px; height: 28px; }
+  .logo img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    display: block;
+  }
 
   /* App Store pill button */
   .btn-pill {
@@ -195,7 +200,8 @@
   .phone-brand-logo {
     width: 64px;
     height: 64px;
-    color: var(--primary);
+    object-fit: contain;
+    display: block;
   }
   .phone-brand-name {
     font-size: 2rem;
@@ -671,11 +677,7 @@
 <nav class="nav">
   <div class="container nav-inner">
     <a href="#" class="logo" aria-label="twiice home">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 3a2 2 0 1 0-2 2"/>
-        <path d="M12 5v3"/>
-        <path d="M12 8L2.5 15.5a1 1 0 0 0 .6 1.8h17.8a1 1 0 0 0 .6-1.8L12 8z"/>
-      </svg>
+      <img src="twiiceimg/hanger-logo.png" alt="" aria-hidden="true" />
       <span>twiice</span>
     </a>
     <a href="#download" class="btn-pill" aria-label="Download twiice on the App Store">
@@ -721,11 +723,7 @@
         <div class="phone-screen">
           <div class="phone-screen-content">
             <div class="phone-brand">
-              <svg class="phone-brand-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3a2 2 0 1 0-2 2"/>
-                <path d="M12 5v3"/>
-                <path d="M12 8L2.5 15.5a1 1 0 0 0 .6 1.8h17.8a1 1 0 0 0 .6-1.8L12 8z"/>
-              </svg>
+              <img class="phone-brand-logo" src="twiiceimg/hanger-logo.png" alt="" aria-hidden="true" />
               <div class="phone-brand-name">twiice</div>
               <div class="phone-brand-tag">saving closets &amp; the planet</div>
             </div>
@@ -941,11 +939,7 @@
   <div class="container footer-inner">
     <div class="footer-meta">
       <a href="#" class="logo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 3a2 2 0 1 0-2 2"/>
-          <path d="M12 5v3"/>
-          <path d="M12 8L2.5 15.5a1 1 0 0 0 .6 1.8h17.8a1 1 0 0 0 .6-1.8L12 8z"/>
-        </svg>
+        <img src="twiiceimg/hanger-logo.png" alt="" aria-hidden="true" />
         <span>twiice</span>
       </a>
       <span>&copy; 2026 twiice. All rights reserved.</span>
