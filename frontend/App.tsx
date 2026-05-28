@@ -21,8 +21,9 @@ import {
   getAccessToken,
   getHasSeenOnboarding,
   setHasSeenOnboarding,
-  clearAuth, // Re-exporting if needed, but we already have it
+  clearAuth,
 } from './src/utils/authStorage';
+import { guestLogin } from './src/services/api';
 import * as SecureStore from 'expo-secure-store';
 import {
   useFonts,
@@ -125,13 +126,20 @@ function InnerApp() {
     });
   };
 
-  const handleGuestMode = () => {
+  const handleGuestMode = async () => {
+    try {
+      const token = await guestLogin();
+      setAccessToken(token);
+    } catch {
+      // Continue as guest even if the backend is unreachable
+    }
     setIsGuest(true);
   };
 
   const handleLogout = () => {
     if (isGuest) {
       setIsGuest(false);
+      setAccessToken('');
       setScreen('upload');
       return;
     }
