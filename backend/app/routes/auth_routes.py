@@ -6,7 +6,8 @@ from jwt import PyJWKClient
 import os
 from app.utils.auth import generate_jwt_token, require_auth
 from app.services.user_service import find_or_create_user, find_or_create_user_apple, get_user_by_id, delete_user
-
+from app.utils.auth import generate_jwt_token, require_auth, JWT_SECRET, JWT_ALGORITHM
+from datetime import datetime, timedelta
 import logging
 
 auth_bp = Blueprint("auth", __name__)
@@ -196,7 +197,7 @@ def delete_account(current_user):
 
         delete_user(user_id)
         print(f"✅ Account deleted: {user_id}")
-        return jsonify({"deleted": True}), 200
+        return jsonify({"status": "success", "message": "account deleted"}), 200
 
     except Exception as e:
         logger.exception("Account deletion failed for user %s", user_id)
@@ -231,3 +232,46 @@ def get_current_user(current_user):
         print(f"❌ Error getting current user: {str(e)}")
         return jsonify({"error": "Server error"}), 500
 
+
+@auth_bp.route("/auth/guest", methods=["POST"])
+def create_guest_session():
+    """
+    Issue a short-lived JWT for unauthenticated (guest) users.
+    Required for Apple review — reviewers must be able to reach the
+    compare screen without signing in. Guests have no closet so
+    /compare always returns an empty results list.
+    """
+    import uuid
+    from datetime import timedelta
+    guest_id = f"guest_{uuid.uuid4().hex}"
+    # Reuse generate_jwt_token but cap guest sessions at 24 h
+    payload = {
+        "user_id": guest_id,
+        "email": "",
+        "guest": True,
+        "exp": __import__("datetime").datetime.utcnow() + timedelta(hours=24),
+        "iat": __import__("datetime").datetime.utcnow(),
+    }
+    import jwt as _jwt
+    token = _jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    return jsonify({"accessToken": token, "guest": True}), 200
+
+@auth_bp.route("/auth/guest", methods=["POST"])
+def create_guest_session():
+    """
+    Issue a 24-hour guest JWT. No closet access — /compare returns []
+    for guest users since they have no indexed items.
+    Required so Apple reviewers can reach the compare flow without signing in.
+    """
+    import uuid
+    import jwt as _jwt
+    guest_id = f"guest_{uuid.uuid4().hex}"
+    payload = {
+        "user_id": guest_id,
+        "email": "",
+        "guest": True,
+        "exp": datetime.utcnow() + timedelta(hours=24),
+        "iat": datetime.utcnow(),
+    }
+    token = _jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    return jsonify({"accessToken": token, "guest": True}), 200

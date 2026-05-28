@@ -277,3 +277,4 @@ def list_closet_paginated(current_user):
     except Exception as e:
         logger.exception("Paginated list failed for user %s", user_id)
         return jsonify({"error": f"Failed to list closet: {str(e)}"}), 500
+
