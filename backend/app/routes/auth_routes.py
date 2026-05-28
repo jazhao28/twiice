@@ -18,14 +18,6 @@ GOOGLE_IOS_CLIENT_ID = os.getenv("GOOGLE_IOS_CLIENT_ID", "301135676819-ps70s016h
 APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "com.closetlens.app")
 APPLE_JWKS_URL = "https://appleid.apple.com/auth/keys"
 
-@auth_bp.route("/auth/guest", methods=["POST"])
-def guest_login():
-    guest_id = f"guest_{uuid.uuid4().hex}"
-    access_token = generate_jwt_token(guest_id, "", expiration_hours=24)
-    print(f"✅ Guest session created: {guest_id}")
-    return jsonify({"accessToken": access_token}), 200
-
-
 @auth_bp.route("/auth/google", methods=["POST"])
 def verify_google_token():
     """
@@ -222,12 +214,22 @@ def get_current_user(current_user):
     Expects Authorization header:
     Authorization: Bearer <jwt_token>
     """
+    if current_user.get("guest"):
+        return jsonify({
+            "user": {
+                "id": current_user["user_id"],
+                "email": "",
+                "name": "Guest",
+                "picture": None,
+            }
+        }), 200
+
     try:
         user = get_user_by_id(current_user["user_id"])
-        
+
         if not user:
             return jsonify({"error": "User not found"}), 404
-        
+
         return jsonify({
             "user": {
                 "id": user["id"],
@@ -236,34 +238,11 @@ def get_current_user(current_user):
                 "picture": user.get("picture")
             }
         }), 200
-        
+
     except Exception as e:
         print(f"❌ Error getting current user: {str(e)}")
         return jsonify({"error": "Server error"}), 500
 
-
-@auth_bp.route("/auth/guest", methods=["POST"])
-def create_guest_session():
-    """
-    Issue a short-lived JWT for unauthenticated (guest) users.
-    Required for Apple review — reviewers must be able to reach the
-    compare screen without signing in. Guests have no closet so
-    /compare always returns an empty results list.
-    """
-    import uuid
-    from datetime import timedelta
-    guest_id = f"guest_{uuid.uuid4().hex}"
-    # Reuse generate_jwt_token but cap guest sessions at 24 h
-    payload = {
-        "user_id": guest_id,
-        "email": "",
-        "guest": True,
-        "exp": __import__("datetime").datetime.utcnow() + timedelta(hours=24),
-        "iat": __import__("datetime").datetime.utcnow(),
-    }
-    import jwt as _jwt
-    token = _jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
-    return jsonify({"accessToken": token, "guest": True}), 200
 
 @auth_bp.route("/auth/guest", methods=["POST"])
 def create_guest_session():
