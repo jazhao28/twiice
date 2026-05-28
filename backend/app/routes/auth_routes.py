@@ -4,6 +4,7 @@ from google.auth.transport import requests as google_requests
 import jwt
 from jwt import PyJWKClient
 import os
+import uuid
 from app.utils.auth import generate_jwt_token, require_auth
 from app.services.user_service import find_or_create_user, find_or_create_user_apple, get_user_by_id, delete_user
 
@@ -15,6 +16,14 @@ logger = logging.getLogger(__name__)
 GOOGLE_IOS_CLIENT_ID = os.getenv("GOOGLE_IOS_CLIENT_ID", "301135676819-ps70s016h6lrun5full1bch1ccrqdfhm.apps.googleusercontent.com")
 APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "com.closetlens.app")
 APPLE_JWKS_URL = "https://appleid.apple.com/auth/keys"
+
+@auth_bp.route("/auth/guest", methods=["POST"])
+def guest_login():
+    guest_id = f"guest_{uuid.uuid4().hex}"
+    access_token = generate_jwt_token(guest_id, "", expiration_hours=24)
+    print(f"✅ Guest session created: {guest_id}")
+    return jsonify({"accessToken": access_token}), 200
+
 
 @auth_bp.route("/auth/google", methods=["POST"])
 def verify_google_token():

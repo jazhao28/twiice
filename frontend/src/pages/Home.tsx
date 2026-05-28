@@ -243,7 +243,7 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
     // 💡 SIMULATOR TESTING TIP: Set 'forceShowOnboarding' to true below to force-render
     // and click through the App Store-compliant onboarding slides directly in the iOS Simulator!
-    const forceShowOnboarding = true;
+    const forceShowOnboarding = false;
 
     // Camera permission not yet granted (and check hasOpenedCamera so simulator testing can transition)
     if ((!cameraPermission.granted || forceShowOnboarding) && !hasOpenedCamera) {

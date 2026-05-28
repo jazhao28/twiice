@@ -296,6 +296,17 @@ export interface AuthResponse {
  * }
  * ```
  */
+export const guestLogin = async (): Promise<string> => {
+  const response = await fetch(`${API_BASE_URL}/auth/guest`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    throw new Error('Failed to start guest session');
+  }
+  const { accessToken } = await response.json();
+  return accessToken;
+};
+
 export const verifyGoogleToken = async (idToken: string): Promise<AuthResponse> => {
   const response = await fetch(`${API_BASE_URL}/auth/google`, {
     method: 'POST',

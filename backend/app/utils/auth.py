@@ -8,7 +8,7 @@ JWT_SECRET = os.getenv("JWT_SECRET_KEY", "dev-secret-key-change-in-production")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_DAYS = 30
 
-def generate_jwt_token(user_id: str, email: str) -> str:
+def generate_jwt_token(user_id: str, email: str, expiration_hours: int | None = None) -> str:
     """
     Generate a JWT token for a user
     
@@ -19,10 +19,15 @@ def generate_jwt_token(user_id: str, email: str) -> str:
     Returns:
         JWT token string
     """
+    exp = (
+        datetime.utcnow() + timedelta(hours=expiration_hours)
+        if expiration_hours is not None
+        else datetime.utcnow() + timedelta(days=JWT_EXPIRATION_DAYS)
+    )
     payload = {
         "user_id": user_id,
         "email": email,
-        "exp": datetime.utcnow() + timedelta(days=JWT_EXPIRATION_DAYS),
+        "exp": exp,
         "iat": datetime.utcnow()
     }
     token = jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
