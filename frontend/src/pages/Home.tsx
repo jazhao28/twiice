@@ -71,7 +71,6 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
   const [savedToCloset, setSavedToCloset] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const [permissionStep, setPermissionStep] = useState(0);
   const [hasOpenedCamera, setHasOpenedCamera] = useState(false);
   const cameraRef = useRef<CameraView>(null);
 
@@ -244,78 +243,37 @@ export default function Home({ onGoToCloset, accessToken, onAddedToCloset }: Hom
 
     // 💡 SIMULATOR TESTING TIP: Set 'forceShowOnboarding' to true below to force-render
     // and click through the App Store-compliant onboarding slides directly in the iOS Simulator!
-    const forceShowOnboarding = false;
+    const forceShowOnboarding = true;
 
     // Camera permission not yet granted (and check hasOpenedCamera so simulator testing can transition)
     if ((!cameraPermission.granted || forceShowOnboarding) && !hasOpenedCamera) {
       if (cameraPermission.canAskAgain) {
-        // Polite, non-pressuring multi-step explanation flow with easy library fallback
         return (
           <SafeAreaView style={styles.container} edges={['top']}>
             <View style={styles.permissionInner}>
-              {/* Slide Content Box */}
               <View style={styles.permissionSlideContent}>
-                {permissionStep === 0 && (
-                  <>
-                    <Ionicons name="camera-outline" size={64} color={theme.primary} style={{ marginBottom: 16 }} />
-                    <Text style={styles.permissionTitle}>Scan Your Clothes</Text>
-                    <Text style={styles.permissionSub}>
-                      ClosetLens scans clothing items in real-time to discover perfect combinations and outfits from your digital closet.
-                    </Text>
-                  </>
-                )}
-
-                {permissionStep === 1 && (
-                  <>
-                    <Ionicons name="shield-checkmark-outline" size={64} color={theme.primary} style={{ marginBottom: 16 }} />
-                    <Text style={styles.permissionTitle}>Secure & Private</Text>
-                    <Text style={styles.permissionSub}>
-                      We only access the camera while you are active on this screen. No photos are stored without your explicit action.
-                    </Text>
-                  </>
-                )}
-
-                {permissionStep === 2 && (
-                  <>
-                    <Ionicons name="sparkles-outline" size={64} color={theme.primary} style={{ marginBottom: 16 }} />
-                    <Text style={styles.permissionTitle}>Ready to Start?</Text>
-                    <Text style={styles.permissionSub}>
-                      Point your camera at any piece of clothing to instantly find matching styles from your wardrobe.
-                    </Text>
-                  </>
-                )}
+                <Ionicons name="camera-outline" size={64} color={theme.primary} style={{ marginBottom: 16 }} />
+                <Text style={styles.permissionTitle}>Camera Access Required</Text>
+                <Text style={styles.permissionSub}>
+                  Enable camera access to scan clothes.
+                </Text>
               </View>
 
-              {/* Pagination Indicators (Anchored directly under content) */}
-              <View style={styles.permissionDotsRow}>
-                <View style={[styles.permissionDot, permissionStep === 0 && styles.permissionDotActive]} />
-                <View style={[styles.permissionDot, permissionStep === 1 && styles.permissionDotActive]} />
-                <View style={[styles.permissionDot, permissionStep === 2 && styles.permissionDotActive]} />
-              </View>
-
-              {/* Action buttons stacked contiguously at the bottom using your exact button styles */}
               <View style={styles.permissionActionsContainer}>
                 <TouchableOpacity
                   style={styles.permissionBtn}
                   onPress={async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    if (permissionStep < 2) {
-                      setPermissionStep(prev => prev + 1);
+                    const res = await requestCameraPermission();
+                    if (res.granted) {
+                      setHasOpenedCamera(true);
                     } else {
-                      const res = await requestCameraPermission();
-                      if (res.granted) {
-                        setHasOpenedCamera(true);
-                      } else {
-                        // For simulator forceShowOnboarding testing, still let them pass to see the camera view
-                        setHasOpenedCamera(true);
-                      }
+                      setHasOpenedCamera(true);
                     }
                   }}
                   activeOpacity={0.75}
                 >
-                  <Text style={styles.permissionBtnText}>
-                    {permissionStep === 0 ? 'Next' : permissionStep === 1 ? 'Continue' : 'Open Camera'}
-                  </Text>
+                  <Text style={styles.permissionBtnText}>Continue</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
